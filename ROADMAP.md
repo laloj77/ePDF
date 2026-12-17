@@ -101,6 +101,8 @@ Este documento contiene la lista completa de características planificadas, prio
 
 ## ⭐ Prioridad 5: Lista de deseos para v2
 
+- [ ] **Depurar el código para mayor fluidez:** optimizar bucles de renderizado, eventos y gestión de estado para que la aplicación responda con más suavidad.
+- [ ] **Compatibilidad con Acrobat Reader:** revisar y asegurar que todos los PDFs editados y guardados (anotaciones, fuentes, bordes, símbolos, formularios) se visualicen correctamente en Adobe Acrobat Reader.
 - [ ] **Selección múltiple de elementos (`Ctrl + clic`):** poder seleccionar varios elementos/anotaciones a la vez usando la tecla `Ctrl`.
 - [ ] **Menú contextual de copiar y pegar en anotaciones:** al hacer clic derecho sobre uno o varios elementos seleccionados, mostrar *Copiar*, *Pegar* y *Pegar en…* con un popover para elegir páginas (ej. `5, 8, 11, 13, 23`) y dos modos:
   - *Mismo sitio:* pegar en la misma posición horizontal y vertical que el original.
