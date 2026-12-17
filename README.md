@@ -50,6 +50,13 @@ El historial de versiones está en [CHANGELOG.md](CHANGELOG.md) (formato
   Get-FileHash .\ePDF-*-x64.exe -Algorithm SHA256
   ```
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Committers and reviewers:** [laloj77](https://github.com/laloj77)
+- **Approvers:** [laloj77](https://github.com/laloj77)
+
 ## Desarrollo
 
 ```bash
