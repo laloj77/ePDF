@@ -40,6 +40,16 @@ Visor, editor y organizador de PDF para **Windows**
 El historial de versiones está en [CHANGELOG.md](CHANGELOG.md) (formato
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y SemVer).
 
+## Seguridad, firma y verificación (SHA-256)
+
+- **Código fuente abierto:** todo el código es público en [github.com/laloj77/ePDF](https://github.com/laloj77/ePDF) (licencia MIT) y los ejecutables de [Releases](https://github.com/laloj77/ePDF/releases) se compilan automáticamente mediante GitHub Actions.
+- **Aviso de Windows SmartScreen:** los instaladores y versiones portables **no están firmados digitalmente** con un certificado comercial de pago, por lo que Windows puede mostrar una advertencia al abrirlos por primera vez. Si confías en la descarga, pulsa **Más información → Ejecutar de todas formas**.
+- **Verificación SHA-256:** cada release incluye un archivo `SHA256SUMS.txt` con el hash **SHA-256** de cada `.exe` publicado. Puedes comprobarlo en PowerShell antes de ejecutarlo:
+
+  ```powershell
+  Get-FileHash .\ePDF-*-x64.exe -Algorithm SHA256
+  ```
+
 ## Desarrollo
 
 ```bash

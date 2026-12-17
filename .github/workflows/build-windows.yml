@@ -56,6 +56,14 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: 'dist'
 
+      - name: Generar hashes SHA-256
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/*.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Out-File -FilePath dist/SHA256SUMS.txt -Encoding utf8
+
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
         with:
@@ -63,5 +71,6 @@ jobs:
             dist/*.exe
             dist/*.exe.blockmap
             dist/latest.yml
+            dist/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
