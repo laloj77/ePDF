@@ -4885,15 +4885,15 @@
           cancelTextInput();
           return;
         }
+        if (state.markupOpen) {
+          toggleMarkup(false);
+          return;
+        }
         if (state.selection || (state.multiSelection && state.multiSelection.length)) {
           state.selection = null;
           state.multiSelection = [];
           updateToolbarState();
           redrawAllOverlays();
-          return;
-        }
-        if (state.markupOpen) {
-          toggleMarkup(false);
           return;
         }
       }
