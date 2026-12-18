@@ -4785,6 +4785,26 @@
       }
     }, true);
 
+    el.viewer.addEventListener('dblclick', (event) => {
+      if (state.markupOpen) return;
+      const pageEl = event.target.closest('.page');
+      if (!pageEl) return;
+      const overlay = pageEl.querySelector('.page-overlay');
+      if (!overlay) return;
+      const pageId = overlay.dataset.pageId;
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+      const ny = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+      const scale = overlay.__scale || 1;
+      const hit = findAnnotationAt(pageId, nx, ny, rect.width, rect.height, scale);
+      if (!hit || hit.type !== 'text') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSingleSelection(pageId, hit.id);
+      openTextEditor(pageId, nx, ny, overlay, hit);
+    }, true);
+
     el.viewer.addEventListener('pointerdown', (event) => {
       if (!event.target.closest('.page-image-hit')) clearSelectedPdfImage();
     });
