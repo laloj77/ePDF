@@ -2971,9 +2971,19 @@
       );
     }
     if (annotation.type === 'pen') {
-      return (annotation.points || []).some(
-        ([x, y]) => Math.hypot(x * width - px, y * height - py) <= Math.max(6, thickness / 2 + 4),
-      );
+      const pts = annotation.points || [];
+      const tol = Math.max(12, thickness / 2 + 8);
+      if (pts.length === 1) {
+        return Math.hypot(pts[0][0] * width - px, pts[0][1] * height - py) <= tol;
+      }
+      for (let i = 1; i < pts.length; i += 1) {
+        const p1 = pts[i - 1];
+        const p2 = pts[i];
+        if (distanceToSegment(px, py, p1[0] * width, p1[1] * height, p2[0] * width, p2[1] * height) <= tol) {
+          return true;
+        }
+      }
+      return false;
     }
     const box = annotationBounds(annotation, width, height, scale);
     return (
@@ -3271,6 +3281,8 @@
               ann.y1 = orig.y1 + ddy;
               ann.x2 = orig.x2 + ddx;
               ann.y2 = orig.y2 + ddy;
+            } else if (ann.type === 'pen' && Array.isArray(orig.points)) {
+              ann.points = orig.points.map(([x, y]) => [clamp(x + dx, 0, 1), clamp(y + dy, 0, 1)]);
             } else {
               ann.x = clamp(orig.x + dx, 0, Math.max(0, 1 - orig.w));
               ann.y = clamp(orig.y + dy, 0, Math.max(0, 1 - orig.h));
@@ -3650,6 +3662,8 @@
         selected.y1 = clamp(selected.y1 + dy, 0, 1);
         selected.x2 = clamp(selected.x2 + dx, 0, 1);
         selected.y2 = clamp(selected.y2 + dy, 0, 1);
+      } else if (selected.type === 'pen' && Array.isArray(selected.points)) {
+        selected.points = selected.points.map(([x, y]) => [clamp(x + dx, 0, 1), clamp(y + dy, 0, 1)]);
       } else {
         selected.x = clamp(selected.x + dx, 0, Math.max(0, 1 - selected.w));
         selected.y = clamp(selected.y + dy, 0, Math.max(0, 1 - selected.h));
@@ -4714,6 +4728,8 @@
                 ann.y1 = orig.y1 + ddy;
                 ann.x2 = orig.x2 + ddx;
                 ann.y2 = orig.y2 + ddy;
+              } else if (ann.type === 'pen' && Array.isArray(orig.points)) {
+                ann.points = orig.points.map(([x, y]) => [clamp(x + dx, 0, 1), clamp(y + dy, 0, 1)]);
               } else {
                 ann.x = clamp(orig.x + dx, 0, Math.max(0, 1 - orig.w));
                 ann.y = clamp(orig.y + dy, 0, Math.max(0, 1 - orig.h));
