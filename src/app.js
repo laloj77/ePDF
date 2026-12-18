@@ -1067,8 +1067,20 @@
     for (let i = 0; i < pages.length; i += 1) {
       if (editableAnnotations) {
         writeNativeAnnotations(doc, pages[i], models[i]);
+        const sigOnly = {
+          ...models[i],
+        };
+        const list = state.annotations.get(models[i].id) || [];
+        const sigs = list.filter((a) => a.type === 'signature');
+        if (sigs.length) {
+          const orig = state.annotations.get(models[i].id);
+          state.annotations.set(models[i].id, sigs);
+          await flattenAnnotations(doc, pages[i], sigOnly, font);
+          state.annotations.set(models[i].id, orig);
+        }
+      } else {
+        await flattenAnnotations(doc, pages[i], models[i], font);
       }
-      await flattenAnnotations(doc, pages[i], models[i], font);
       if (state.watermark && (state.watermark.text || state.watermark.dataUrl) && (!state.watermark.pageIds || state.watermark.pageIds.includes(model.id))) {
         const wm = state.watermark;
         const page = pages[i];
