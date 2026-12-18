@@ -511,10 +511,16 @@
               const dict = doc.context.lookupMaybe(annotsArr.get(a), PDFDict);
               if (!dict) continue;
               const raw = dict.get(PDFName.of('LaloData'));
-              const str = raw ? doc.context.lookupMaybe(raw, PDFString) : null;
-              if (!str) continue;
+              const str = raw ? doc.context.lookup(raw) : null;
+              if (!str || typeof str.decodeText !== 'function') continue;
               try {
-                const parsed = JSON.parse(str.decodeText());
+                const text = str.decodeText();
+                let parsed;
+                try {
+                  parsed = JSON.parse(text);
+                } catch {
+                  parsed = JSON.parse(decodeURIComponent(text));
+                }
                 if (parsed && parsed.type) {
                   restored.push({ ...parsed, id: uid('ann') });
                 }
@@ -1044,7 +1050,7 @@
         C: [r, g, b],
         F: 4,
         Contents: PDFString.of(String(ann.text || '')),
-        LaloData: PDFString.of(JSON.stringify(serializable)),
+        LaloData: PDFString.of(encodeURIComponent(JSON.stringify(serializable))),
       });
       if (ann.type === 'highlight') {
         dict.set(PDFName.of('CA'), PDFNumber.of(0.35));
@@ -2136,6 +2142,24 @@
         y: Math.min(y1, y2),
         w: Math.abs(x2 - x1),
         h: Math.abs(y2 - y1),
+      };
+    }
+    if (annotation.type === 'pen' && Array.isArray(annotation.points) && annotation.points.length) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const [px, py] of annotation.points) {
+        if (px < minX) minX = px;
+        if (py < minY) minY = py;
+        if (px > maxX) maxX = px;
+        if (py > maxY) maxY = py;
+      }
+      return {
+        x: minX * width,
+        y: minY * height,
+        w: Math.max(4, (maxX - minX) * width),
+        h: Math.max(4, (maxY - minY) * height),
       };
     }
     if (annotation.type === 'text' && !annotation.w) {
