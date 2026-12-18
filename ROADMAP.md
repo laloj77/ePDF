@@ -109,7 +109,7 @@ Este documento contiene la lista completa de características planificadas, prio
   - *En un hueco en blanco:* buscar automáticamente un espacio libre en cada página indicada para no solapar con texto existente.
 - [ ] **Mejoras en el Cuadro de Texto (v2):**
   - Editar con doble clic directamente sin necesidad de abrir la barra de edición; al activar la barra de edición, mantenerla siempre fija en la parte superior de la ventana.
-  - Añadir tamaños de letra `7`, `6` y `5`.
+  - ~~Añadir tamaños de letra `7`, `6` y `5`.~~
   - Corregir bordes redondeados (actualmente salen rectos al guardar).
   - Corregir margen horizontal interno al guardar en PDF (en Acrobat Reader el texto se solapa con los bordes verticales izquierdo y derecho).
 - [ ] **Codificación de símbolos en PDF guardado (Acrobat Reader):** corregir que símbolos como las comillas `""` o el `€` aparezcan como `?` al abrir el PDF guardado en Acrobat Reader.
