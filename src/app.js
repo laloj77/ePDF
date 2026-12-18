@@ -2463,9 +2463,14 @@
     }
 
     const annotations = state.annotations.get(pageId) || [];
-    for (const annotation of annotations) drawAnn(ctx, annotation, width, height, scale);
+    const editingId = state.textEdit && state.textEdit.pageId === pageId ? state.textEdit.annotationId : null;
+    for (const annotation of annotations) {
+      if (editingId && annotation.id === editingId) continue;
+      drawAnn(ctx, annotation, width, height, scale);
+    }
     if (extra) drawAnn(ctx, extra, width, height, scale);
     for (const annotation of annotations) {
+      if (editingId && annotation.id === editingId) continue;
       if (isAnnotationSelected(pageId, annotation.id)) {
         drawSelection(ctx, annotation, width, height, scale);
       }
@@ -3483,6 +3488,7 @@
       annotationId: annotation ? annotation.id : null,
       scale,
     };
+    if (annotation) redrawPage(pageId);
 
     if (editing) {
       if (annotation.color) state.textColor = annotation.color;
@@ -3523,9 +3529,11 @@
   }
 
   function closeTextEditor() {
+    const pageId = state.textEdit ? state.textEdit.pageId : null;
     state.textEdit = null;
     el.textEditor.hidden = true;
     el.textInput.blur();
+    if (pageId) redrawPage(pageId);
   }
 
   function commitText() {
