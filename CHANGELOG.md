@@ -7,6 +7,27 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.9.7] - 2026-12-18
+
+### Añadido
+
+- **Selección múltiple (`Ctrl + clic`):** seleccionar varios elementos/anotaciones a la vez (incluyendo trazos de lápiz), arrastrarlos en bloque, desplazarlos con las flechas, eliminarlos o copiar/pegar (`Ctrl+C`/`Ctrl+V`) en un único paso de Deshacer.
+- **Selección y edición directa sin abrir marcado:** seleccionar, arrastrar y editar cuadros de texto con doble clic directamente sobre la página sin necesidad de abrir la barra de herramientas de marcado.
+- **Nuevos tamaños de fuente:** añadidos tamaños `5`, `6` y `7` al desplegable del cuadro de texto.
+- **Atajo `ESC` en barra de marcado:** pulsar `ESC` cierra directamente la barra de marcado (equivalente a clicar en **Listo**).
+
+### Mejorado
+
+- **Editor de texto inline:** el recuadro de edición es completamente transparente sobre el PDF, muestra el color de letra en vivo al escribir, oculta la anotación original debajo mientras se edita para evitar texto duplicado y mantiene la barra de opciones flotando justo encima.
+- **Barra de marcado simplificada:** eliminado el selector redundante de tamaño de letra (`Aa`) de la barra de herramientas de marcado.
+- **Icono y documentación:** esquinas exteriores transparentes y mejor contraste en el icono de ePDF; política de firma de SignPath.io y generación de `SHA256SUMS.txt` en cada release.
+
+### Corregido
+
+- **Persistencia de anotaciones `LaloData`:** codificación segura (`encodeURIComponent`) y soporte para `PDFString`/`PDFHexString` al reabrir PDFs guardados, evitando copias fantasma al no aplanar anotaciones ya guardadas en `LaloData`.
+- **Trazos de lápiz (`pen`):** mejorada la detección de clic por segmento, añadido el recuadro punteado de selección y soporte para mover/arrastrar en grupo y con flechas.
+- **Sin tinte azul en páginas:** eliminado el fondo azul translúcido al pasar el ratón o seleccionar imágenes de página.
+
 ## [0.9.6] - 2026-12-06
 
 ### Mejorado
