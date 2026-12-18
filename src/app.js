@@ -4664,8 +4664,9 @@
         event.preventDefault();
         event.stopPropagation();
         ensureTextGeometry(hit, rect.width, rect.height, scale);
+        let shouldDrag = true;
         if (multiKey) {
-          toggleAnnotationSelection(pageId, hit.id);
+          shouldDrag = toggleAnnotationSelection(pageId, hit.id);
         } else if (!isAnnotationSelected(pageId, hit.id)) {
           setSingleSelection(pageId, hit.id);
         } else {
@@ -4678,6 +4679,69 @@
         }
         updateToolbarState();
         redrawAllOverlays();
+
+        if (shouldDrag) {
+          const items = getSelectedItems().filter((item) => item.pageId === pageId);
+          const group = [];
+          for (const item of items) {
+            const ann = getAnnotation(pageId, item.id);
+            if (ann) group.push({ annotation: ann, origin: { ...ann } });
+          }
+          if (!group.some((g) => g.annotation.id === hit.id)) {
+            group.push({ annotation: hit, origin: { ...hit } });
+          }
+          const before = snapshot(false);
+          let changed = false;
+          const startNx = nx;
+          const startNy = ny;
+          const pointerId = event.pointerId;
+
+          const onMove = (ev) => {
+            if (ev.pointerId !== pointerId) return;
+            const r = overlay.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const curNx = clamp((ev.clientX - r.left) / r.width, 0, 1);
+            const curNy = clamp((ev.clientY - r.top) / r.height, 0, 1);
+            const dx = curNx - startNx;
+            const dy = curNy - startNy;
+            if (!changed && Math.hypot(dx * r.width, dy * r.height) < 1.5) return;
+            if (!changed) {
+              changed = true;
+              pushHistoryEntry(before);
+            }
+            for (const entry of group) {
+              const ann = entry.annotation;
+              const orig = entry.origin;
+              if (ann.type === 'line' || ann.type === 'arrow') {
+                const ddx = clamp(dx, -Math.min(orig.x1, orig.x2), 1 - Math.max(orig.x1, orig.x2));
+                const ddy = clamp(dy, -Math.min(orig.y1, orig.y2), 1 - Math.max(orig.y1, orig.y2));
+                ann.x1 = orig.x1 + ddx;
+                ann.y1 = orig.y1 + ddy;
+                ann.x2 = orig.x2 + ddx;
+                ann.y2 = orig.y2 + ddy;
+              } else {
+                ann.x = clamp(orig.x + dx, 0, Math.max(0, 1 - orig.w));
+                ann.y = clamp(orig.y + dy, 0, Math.max(0, 1 - orig.h));
+              }
+            }
+            paintOverlay(overlay, pageId, r.width, r.height);
+          };
+
+          const onUp = (ev) => {
+            if (ev.pointerId !== pointerId) return;
+            window.removeEventListener('pointermove', onMove, true);
+            window.removeEventListener('pointerup', onUp, true);
+            window.removeEventListener('pointercancel', onUp, true);
+            if (changed) {
+              setDirty(true);
+              redrawAllOverlays();
+            }
+          };
+
+          window.addEventListener('pointermove', onMove, true);
+          window.addEventListener('pointerup', onUp, true);
+          window.addEventListener('pointercancel', onUp, true);
+        }
       } else if (!multiKey && getSelectedItems().length) {
         state.selection = null;
         state.multiSelection = [];
