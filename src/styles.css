@@ -1354,9 +1354,9 @@ body.thumb-dragging * {
   min-height: 28px;
   max-width: 76vw;
   padding: 4px 6px;
-  border: 1.5px dashed var(--accent);
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.85);
+  border: 1px dashed var(--accent);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   font-size: 14px;

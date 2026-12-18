@@ -3489,6 +3489,7 @@
     }
 
     el.textInput.style.fontSize = `${Math.max(8, size * scale)}px`;
+    el.textInput.style.color = $('#te-color')?.value || state.textColor || '#2c2c2e';
     setFontOption(el.textSize, size);
     if (el.fontSize) setFontOption(el.fontSize, size);
     requestAnimationFrame(() => {
@@ -4586,6 +4587,8 @@
       const underline = $('#te-underline')?.classList.contains('active');
       const strike = $('#te-strike')?.classList.contains('active');
 
+      const color = $('#te-color')?.value || state.textColor || '#2c2c2e';
+      el.textInput.style.color = color;
       el.textInput.style.textAlign = align;
       el.textInput.style.fontWeight = bold ? 'bold' : 'normal';
       el.textInput.style.fontStyle = italic ? 'italic' : 'normal';
@@ -4613,6 +4616,10 @@
         $$('.te-bw-btn').forEach((b) => b.classList.toggle('active', b === btn));
         syncTextEditorPreview();
       });
+    });
+    $('#te-color')?.addEventListener('change', () => {
+      state.textColor = $('#te-color').value;
+      syncTextEditorPreview();
     });
     $('#text-align-select')?.addEventListener('change', syncTextEditorPreview);
     $('#text-border-select')?.addEventListener('change', syncTextEditorPreview);
