@@ -57,6 +57,7 @@
     annotations: new Map(),
     formValues: new Map(),
     selection: null,
+    multiSelection: [],
     textEdit: null,
     history: [],
     future: [],
@@ -302,6 +303,7 @@
       selected: Array.from(state.selected),
       current: state.current,
       selection: state.selection ? { ...state.selection } : null,
+      multiSelection: state.multiSelection.map((item) => ({ ...item })),
     };
   }
 
@@ -316,9 +318,45 @@
     updateUndoButtons();
   }
 
+  function getSelectedItems() {
+    if (Array.isArray(state.multiSelection) && state.multiSelection.length > 0) {
+      return state.multiSelection;
+    }
+    return state.selection ? [state.selection] : [];
+  }
+
+  function isAnnotationSelected(pageId, id) {
+    if (state.selection && state.selection.pageId === pageId && state.selection.id === id) return true;
+    return Array.isArray(state.multiSelection) && state.multiSelection.some((item) => item.pageId === pageId && item.id === id);
+  }
+
+  function setSingleSelection(pageId, id) {
+    state.selection = { pageId, id };
+    state.multiSelection = [{ pageId, id }];
+  }
+
+  function toggleAnnotationSelection(pageId, id) {
+    if (!Array.isArray(state.multiSelection)) state.multiSelection = [];
+    if (state.selection && !state.multiSelection.some((i) => i.pageId === state.selection.pageId && i.id === state.selection.id)) {
+      state.multiSelection.push({ ...state.selection });
+    }
+    const idx = state.multiSelection.findIndex((item) => item.pageId === pageId && item.id === id);
+    if (idx >= 0) {
+      state.multiSelection.splice(idx, 1);
+      if (state.selection && state.selection.pageId === pageId && state.selection.id === id) {
+        state.selection = state.multiSelection.length ? { ...state.multiSelection[state.multiSelection.length - 1] } : null;
+      }
+      return false;
+    }
+    state.multiSelection.push({ pageId, id });
+    state.selection = { pageId, id };
+    return true;
+  }
+
   function clearSelection() {
-    if (!state.selection) return;
+    if (!state.selection && (!state.multiSelection || !state.multiSelection.length)) return;
     state.selection = null;
+    state.multiSelection = [];
     redrawAllOverlays();
   }
 
@@ -338,6 +376,11 @@
     state.selected = new Set(entry.selected);
     state.current = entry.current;
     state.selection = entry.selection ? { ...entry.selection } : null;
+    state.multiSelection = Array.isArray(entry.multiSelection)
+      ? entry.multiSelection.map((item) => ({ ...item }))
+      : state.selection
+        ? [{ ...state.selection }]
+        : [];
     if (entry.structural) {
       await refresh({ preserveScroll: true });
     } else {
@@ -2410,9 +2453,10 @@
     const annotations = state.annotations.get(pageId) || [];
     for (const annotation of annotations) drawAnn(ctx, annotation, width, height, scale);
     if (extra) drawAnn(ctx, extra, width, height, scale);
-    if (state.selection && state.selection.pageId === pageId) {
-      const selected = annotations.find((annotation) => annotation.id === state.selection.id);
-      if (selected) drawSelection(ctx, selected, width, height, scale);
+    for (const annotation of annotations) {
+      if (isAnnotationSelected(pageId, annotation.id)) {
+        drawSelection(ctx, annotation, width, height, scale);
+      }
     }
 
     const rects = state.search.rects.get(pageId);
@@ -3008,6 +3052,19 @@
     });
 
     overlay.addEventListener('pointerdown', (event) => {
+      const buildMoveGroup = (primaryHit) => {
+        const items = getSelectedItems().filter((item) => item.pageId === pageId);
+        const group = [];
+        for (const item of items) {
+          const ann = getAnnotation(pageId, item.id);
+          if (ann) group.push({ annotation: ann, origin: { ...ann } });
+        }
+        if (!group.some((g) => g.annotation.id === primaryHit.id)) {
+          group.push({ annotation: primaryHit, origin: { ...primaryHit } });
+        }
+        return group;
+      };
+
       if (event.button === 2 && state.markupOpen) {
         const point = pointFor(event);
         const hit = findAnnotationAt(pageId, point.nx, point.ny, point.rect.width, point.rect.height, scale);
@@ -3015,7 +3072,11 @@
           event.preventDefault();
           suppressContextMenu = true;
           ensureTextGeometry(hit, point.rect.width, point.rect.height, scale);
-          state.selection = { pageId, id: hit.id };
+          if (!isAnnotationSelected(pageId, hit.id)) {
+            setSingleSelection(pageId, hit.id);
+          } else {
+            state.selection = { pageId, id: hit.id };
+          }
           focusPage();
           updateToolbarState();
           try {
@@ -3026,6 +3087,7 @@
           gesture = {
             kind: 'move',
             annotation: hit,
+            group: buildMoveGroup(hit),
             before: snapshot(false),
             changed: false,
             start: point,
@@ -3045,8 +3107,9 @@
       const point = pointFor(event);
 
       if (state.tool === 'select') {
-        const selected = selectedHere();
-        if (selected) {
+        const multiKey = !!(event.ctrlKey || event.metaKey);
+        const selected = !multiKey ? selectedHere() : null;
+        if (selected && getSelectedItems().length <= 1) {
           ensureTextGeometry(selected, point.rect.width, point.rect.height, scale);
           const handle = annotationHandles(
             selected,
@@ -3079,9 +3142,21 @@
         if (hit) {
           event.preventDefault();
           ensureTextGeometry(hit, point.rect.width, point.rect.height, scale);
-          state.selection = { pageId, id: hit.id };
-          focusPage();
-          updateToolbarState();
+          if (multiKey) {
+            const added = toggleAnnotationSelection(pageId, hit.id);
+            focusPage();
+            updateToolbarState();
+            paintOverlay(overlay, pageId, point.rect.width, point.rect.height);
+            if (!added) return;
+          } else {
+            if (!isAnnotationSelected(pageId, hit.id)) {
+              setSingleSelection(pageId, hit.id);
+            } else {
+              state.selection = { pageId, id: hit.id };
+            }
+            focusPage();
+            updateToolbarState();
+          }
           try {
             overlay.setPointerCapture(event.pointerId);
           } catch {
@@ -3090,6 +3165,7 @@
           gesture = {
             kind: 'move',
             annotation: hit,
+            group: buildMoveGroup(hit),
             before: snapshot(false),
             changed: false,
             start: point,
@@ -3100,10 +3176,13 @@
           return;
         }
 
-        state.selection = null;
-        updateToolbarState();
-        selectPage(index, event);
-        paintOverlay(overlay, pageId, point.rect.width, point.rect.height);
+        if (!multiKey) {
+          state.selection = null;
+          state.multiSelection = [];
+          updateToolbarState();
+          selectPage(index, event);
+          redrawAllOverlays();
+        }
         return;
       }
 
@@ -3191,17 +3270,23 @@
         }
 
         if (gesture.kind === 'move') {
-          const origin = gesture.origin;
-          if (annotation.type === 'line' || annotation.type === 'arrow') {
-            const ddx = clamp(dx, -Math.min(origin.x1, origin.x2), 1 - Math.max(origin.x1, origin.x2));
-            const ddy = clamp(dy, -Math.min(origin.y1, origin.y2), 1 - Math.max(origin.y1, origin.y2));
-            annotation.x1 = origin.x1 + ddx;
-            annotation.y1 = origin.y1 + ddy;
-            annotation.x2 = origin.x2 + ddx;
-            annotation.y2 = origin.y2 + ddy;
-          } else {
-            annotation.x = clamp(origin.x + dx, 0, Math.max(0, 1 - origin.w));
-            annotation.y = clamp(origin.y + dy, 0, Math.max(0, 1 - origin.h));
+          const group = Array.isArray(gesture.group) && gesture.group.length
+            ? gesture.group
+            : [{ annotation, origin: gesture.origin }];
+          for (const entry of group) {
+            const ann = entry.annotation;
+            const orig = entry.origin;
+            if (ann.type === 'line' || ann.type === 'arrow') {
+              const ddx = clamp(dx, -Math.min(orig.x1, orig.x2), 1 - Math.max(orig.x1, orig.x2));
+              const ddy = clamp(dy, -Math.min(orig.y1, orig.y2), 1 - Math.max(orig.y1, orig.y2));
+              ann.x1 = orig.x1 + ddx;
+              ann.y1 = orig.y1 + ddy;
+              ann.x2 = orig.x2 + ddx;
+              ann.y2 = orig.y2 + ddy;
+            } else {
+              ann.x = clamp(orig.x + dx, 0, Math.max(0, 1 - orig.w));
+              ann.y = clamp(orig.y + dy, 0, Math.max(0, 1 - orig.h));
+            }
           }
         } else {
           const origin = gesture.origin;
@@ -3535,15 +3620,25 @@
   }
 
   function deleteSelection() {
-    const selected = getSelectedAnnotation();
-    if (!selected) return false;
-    const annotations = state.annotations.get(state.selection.pageId) || [];
-    const index = annotations.indexOf(selected);
-    if (index < 0) return false;
+    const items = getSelectedItems();
+    if (!items.length) return false;
+    const toDelete = [];
+    for (const item of items) {
+      const ann = getAnnotation(item.pageId, item.id);
+      if (ann) toDelete.push({ pageId: item.pageId, id: item.id });
+    }
+    if (!toDelete.length) return false;
     pushHistory(false);
-    annotations.splice(index, 1);
-    state.annotations.set(state.selection.pageId, annotations);
+    for (const item of toDelete) {
+      const annotations = state.annotations.get(item.pageId) || [];
+      const index = annotations.findIndex((ann) => ann.id === item.id);
+      if (index >= 0) {
+        annotations.splice(index, 1);
+        state.annotations.set(item.pageId, annotations);
+      }
+    }
     state.selection = null;
+    state.multiSelection = [];
     updateToolbarState();
     redrawAllOverlays();
     setDirty(true);
@@ -3551,17 +3646,25 @@
   }
 
   function nudgeSelection(dx, dy) {
-    const selected = getSelectedAnnotation();
-    if (!selected) return;
+    const items = getSelectedItems();
+    if (!items.length) return;
+    const anns = [];
+    for (const item of items) {
+      const ann = getAnnotation(item.pageId, item.id);
+      if (ann) anns.push(ann);
+    }
+    if (!anns.length) return;
     pushHistory(false);
-    if (selected.type === 'line' || selected.type === 'arrow') {
-      selected.x1 = clamp(selected.x1 + dx, 0, 1);
-      selected.y1 = clamp(selected.y1 + dy, 0, 1);
-      selected.x2 = clamp(selected.x2 + dx, 0, 1);
-      selected.y2 = clamp(selected.y2 + dy, 0, 1);
-    } else {
-      selected.x = clamp(selected.x + dx, 0, Math.max(0, 1 - selected.w));
-      selected.y = clamp(selected.y + dy, 0, Math.max(0, 1 - selected.h));
+    for (const selected of anns) {
+      if (selected.type === 'line' || selected.type === 'arrow') {
+        selected.x1 = clamp(selected.x1 + dx, 0, 1);
+        selected.y1 = clamp(selected.y1 + dy, 0, 1);
+        selected.x2 = clamp(selected.x2 + dx, 0, 1);
+        selected.y2 = clamp(selected.y2 + dy, 0, 1);
+      } else {
+        selected.x = clamp(selected.x + dx, 0, Math.max(0, 1 - selected.w));
+        selected.y = clamp(selected.y + dy, 0, Math.max(0, 1 - selected.h));
+      }
     }
     redrawAllOverlays();
     setDirty(true);
@@ -4528,7 +4631,11 @@
       if (!hit || hit.type !== 'text') return;
       event.preventDefault();
       event.stopPropagation();
-      state.selection = { pageId, id: hit.id };
+      if (!isAnnotationSelected(pageId, hit.id)) {
+        setSingleSelection(pageId, hit.id);
+      } else {
+        state.selection = { pageId, id: hit.id };
+      }
       redrawPage(pageId);
       const res = await window.lalo.showTextContextMenu(hit);
       if (!res || !res.prop) return;
@@ -4537,6 +4644,47 @@
       redrawPage(pageId);
       setDirty(true);
     });
+
+    el.viewer.addEventListener('pointerdown', (event) => {
+      if (state.markupOpen || event.button !== 0) return;
+      const pageEl = event.target.closest('.page');
+      if (!pageEl) return;
+      const overlay = pageEl.querySelector('.page-overlay');
+      if (!overlay) return;
+      const pageId = overlay.dataset.pageId;
+      const index = Number(overlay.dataset.index);
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+      const ny = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+      const scale = overlay.__scale || 1;
+      const hit = findAnnotationAt(pageId, nx, ny, rect.width, rect.height, scale);
+      const multiKey = !!(event.ctrlKey || event.metaKey);
+      if (hit) {
+        event.preventDefault();
+        event.stopPropagation();
+        ensureTextGeometry(hit, rect.width, rect.height, scale);
+        if (multiKey) {
+          toggleAnnotationSelection(pageId, hit.id);
+        } else if (!isAnnotationSelected(pageId, hit.id)) {
+          setSingleSelection(pageId, hit.id);
+        } else {
+          state.selection = { pageId, id: hit.id };
+        }
+        if (Number.isFinite(index) && state.current !== index) {
+          state.current = index;
+          updateThumbSelection();
+          updateStatus();
+        }
+        updateToolbarState();
+        redrawAllOverlays();
+      } else if (!multiKey && getSelectedItems().length) {
+        state.selection = null;
+        state.multiSelection = [];
+        updateToolbarState();
+        redrawAllOverlays();
+      }
+    }, true);
 
     el.viewer.addEventListener('pointerdown', (event) => {
       if (!event.target.closest('.page-image-hit')) clearSelectedPdfImage();
@@ -4593,45 +4741,59 @@
       await handleDroppedFiles(files, onThumbs);
     });
 
-    let copiedAnnotation = null;
+    let copiedAnnotations = [];
     window.addEventListener('keydown', (event) => {
       const target = event.target;
       const typing =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
         const selText = window.getSelection()?.toString() || '';
-        if (!selText && state.selection) {
-          const ann = getAnnotation(state.selection.pageId, state.selection.id);
-          if (ann) {
-            copiedAnnotation = { ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}) };
+        const items = getSelectedItems();
+        if (!selText && items.length) {
+          const copied = [];
+          for (const item of items) {
+            const ann = getAnnotation(item.pageId, item.id);
+            if (ann) {
+              copied.push({ ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}) });
+            }
+          }
+          if (copied.length) {
+            copiedAnnotations = copied;
             event.preventDefault();
-            toast('Figura copiada');
+            toast(copied.length > 1 ? `${copied.length} figuras copiadas` : 'Figura copiada');
             return;
           }
         }
       }
       if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
-        if (copiedAnnotation && state.pages.length) {
+        if (copiedAnnotations.length && state.pages.length) {
           const page = state.pages[state.current] || state.pages[0];
           const pageId = page.id;
           pushHistory(false);
-          const clone = { ...JSON.parse(JSON.stringify(copiedAnnotation)), ...(copiedAnnotation.image ? { image: copiedAnnotation.image } : {}) };
-          clone.id = uid('ann');
-          const d = 0.02;
-          if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
-          if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
-          if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
-          if (typeof clone.y1 === 'number') clone.y1 = clamp(clone.y1 + d, 0, 0.98);
-          if (typeof clone.x2 === 'number') clone.x2 = clamp(clone.x2 + d, 0, 0.98);
-          if (typeof clone.y2 === 'number') clone.y2 = clamp(clone.y2 + d, 0, 0.98);
-          if (Array.isArray(clone.points)) {
-            clone.points = clone.points.map((pt) => ({ x: clamp(pt.x + d, 0, 1), y: clamp(pt.y + d, 0, 1) }));
-          }
           const list = state.annotations.get(pageId) || [];
-          list.push(clone);
+          const pasted = [];
+          const nextCopied = [];
+          const d = 0.02;
+          for (const src of copiedAnnotations) {
+            const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
+            clone.id = uid('ann');
+            if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
+            if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
+            if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
+            if (typeof clone.y1 === 'number') clone.y1 = clamp(clone.y1 + d, 0, 0.98);
+            if (typeof clone.x2 === 'number') clone.x2 = clamp(clone.x2 + d, 0, 0.98);
+            if (typeof clone.y2 === 'number') clone.y2 = clamp(clone.y2 + d, 0, 0.98);
+            if (Array.isArray(clone.points)) {
+              clone.points = clone.points.map((pt) => ({ x: clamp(pt.x + d, 0, 1), y: clamp(pt.y + d, 0, 1) }));
+            }
+            list.push(clone);
+            pasted.push({ pageId, id: clone.id });
+            nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) });
+          }
           state.annotations.set(pageId, list);
-          state.selection = { pageId, id: clone.id };
-          copiedAnnotation = { ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) };
+          state.multiSelection = pasted;
+          state.selection = pasted[pasted.length - 1] || null;
+          copiedAnnotations = nextCopied;
           setDirty(true);
           const ov = document.querySelector(`.page-overlay[data-page-id="${pageId}"]`);
           if (ov) paintOverlay(ov, pageId, ov.clientWidth, ov.clientHeight);
@@ -4664,8 +4826,9 @@
           cancelTextInput();
           return;
         }
-        if (state.selection) {
+        if (state.selection || (state.multiSelection && state.multiSelection.length)) {
           state.selection = null;
+          state.multiSelection = [];
           updateToolbarState();
           redrawAllOverlays();
           return;
@@ -4677,11 +4840,11 @@
       }
       if (typing) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (state.selection && (event.key === 'Delete' || event.key === 'Backspace')) {
+      if (getSelectedItems().length && (event.key === 'Delete' || event.key === 'Backspace')) {
         event.preventDefault();
         if (deleteSelection()) return;
       }
-      if (state.selection && event.key.startsWith('Arrow')) {
+      if (getSelectedItems().length && event.key.startsWith('Arrow')) {
         event.preventDefault();
         const step = event.shiftKey ? 0.01 : 0.002;
         if (event.key === 'ArrowRight') nudgeSelection(step, 0);
