@@ -753,12 +753,12 @@ body.thumb-dragging * {
 
 .page .page-image-hit:hover {
   outline: 1.5px dashed rgba(10, 132, 255, 0.6);
-  background: rgba(10, 132, 255, 0.04);
+  background: transparent;
 }
 
 .page .page-image-hit.selected {
   outline: 2px solid var(--accent);
-  background: rgba(10, 132, 255, 0.1);
+  background: transparent;
 }
 
 .page .page-image-hit:active {
