@@ -1021,7 +1021,7 @@
         x2 = Math.max(p1.x, p2.x);
         y2 = Math.max(p1.y, p2.y);
       } else if (ann.type === 'pen' && Array.isArray(ann.points) && ann.points.length) {
-        const pts = ann.points.map((p) => toPdf(p.x, p.y));
+        const pts = ann.points.map((p) => (Array.isArray(p) ? toPdf(p[0], p[1]) : toPdf(p.x, p.y)));
         x1 = Math.min(...pts.map((p) => p.x));
         y1 = Math.min(...pts.map((p) => p.y));
         x2 = Math.max(...pts.map((p) => p.x));
@@ -1036,7 +1036,7 @@
       }
 
       const [r, g, b] = hexToRgbArray(ann.color);
-      const { __img, ...serializable } = ann;
+      const { __img, image, ...serializable } = ann;
       const dict = doc.context.obj({
         Type: 'Annot',
         Subtype: subtype,
@@ -1061,20 +1061,8 @@
     for (let i = 0; i < pages.length; i += 1) {
       if (editableAnnotations) {
         writeNativeAnnotations(doc, pages[i], models[i]);
-        const sigOnly = {
-          ...models[i],
-        };
-        const list = state.annotations.get(models[i].id) || [];
-        const sigs = list.filter((a) => a.type === 'signature');
-        if (sigs.length) {
-          const orig = state.annotations.get(models[i].id);
-          state.annotations.set(models[i].id, sigs);
-          await flattenAnnotations(doc, pages[i], sigOnly, font);
-          state.annotations.set(models[i].id, orig);
-        }
-      } else {
-        await flattenAnnotations(doc, pages[i], models[i], font);
       }
+      await flattenAnnotations(doc, pages[i], models[i], font);
       if (state.watermark && (state.watermark.text || state.watermark.dataUrl) && (!state.watermark.pageIds || state.watermark.pageIds.includes(model.id))) {
         const wm = state.watermark;
         const page = pages[i];
