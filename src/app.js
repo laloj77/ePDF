@@ -264,7 +264,7 @@
       button.classList.toggle('active', Number(button.dataset.width) === thickness);
     });
     const size = selected && selected.type === 'text' ? selected.size : state.fontSize;
-    setFontOption(el.fontSize, size || 14);
+    if (el.fontSize) setFontOption(el.fontSize, size || 14);
     const redactBtn = $('#btn-apply-redact');
     if (redactBtn) {
       let hasRedact = false;
@@ -3490,7 +3490,7 @@
 
     el.textInput.style.fontSize = `${Math.max(8, size * scale)}px`;
     setFontOption(el.textSize, size);
-    setFontOption(el.fontSize, size);
+    if (el.fontSize) setFontOption(el.fontSize, size);
     requestAnimationFrame(() => {
       el.textInput.focus();
       el.textInput.setSelectionRange(el.textInput.value.length, el.textInput.value.length);
@@ -4242,7 +4242,7 @@
         updateToolbarState();
       });
     });
-    el.fontSize.addEventListener('change', () => {
+    el.fontSize?.addEventListener('change', () => {
       const size = Number(el.fontSize.value) || 14;
       state.fontSize = size;
       const selected = getSelectedAnnotation();
@@ -4293,7 +4293,7 @@
       if (state.textEdit) {
         el.textInput.style.fontSize = `${Math.max(8, size * (state.textEdit.scale || 1))}px`;
       }
-      setFontOption(el.fontSize, size);
+      if (el.fontSize) setFontOption(el.fontSize, size);
       updateToolbarState();
     });
     $('#text-apply').addEventListener('click', commitText);

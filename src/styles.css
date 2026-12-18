@@ -1273,23 +1273,30 @@ body.thumb-dragging * {
   position: absolute;
   z-index: 40;
   width: max-content;
-  min-width: 210px;
+  min-width: 0;
   max-width: calc(100% - 16px);
-  background: var(--panel-bg);
-  border: 1.5px solid var(--accent);
-  border-radius: 7px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
-  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .te-head {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 41;
   display: flex;
   align-items: center;
   gap: 5px;
   height: 30px;
   padding: 0 5px 0 7px;
-  background: var(--hover);
-  border-bottom: 1px solid var(--sep);
+  background: var(--panel-bg);
+  border: 1px solid var(--sep);
+  border-radius: 7px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
   cursor: move;
 }
 
@@ -1341,14 +1348,15 @@ body.thumb-dragging * {
 
 #text-editor textarea {
   display: block;
-  width: 280px;
-  height: 104px;
-  min-width: 140px;
-  min-height: 54px;
+  width: 240px;
+  height: 54px;
+  min-width: 80px;
+  min-height: 28px;
   max-width: 76vw;
-  padding: 7px 9px;
-  border: 0;
-  background: transparent;
+  padding: 4px 6px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.85);
   color: var(--text);
   font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   font-size: 14px;
@@ -1360,11 +1368,7 @@ body.thumb-dragging * {
 }
 
 .te-hint {
-  display: block;
-  padding: 0 9px 5px;
-  font-size: 9.5px;
-  color: var(--text-3);
-  pointer-events: none;
+  display: none;
 }
 
 /* ------------------------------------------------------------------ modal */
