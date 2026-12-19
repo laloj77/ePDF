@@ -936,14 +936,21 @@
           if (annotation.borderColor && annotation.borderColor !== 'none' && annotation.w && annotation.h) {
             const p1 = toPdf(annotation.x, annotation.y);
             const p2 = toPdf(annotation.x + annotation.w, annotation.y + annotation.h);
-            page.drawRectangle({
-              x: Math.min(p1.x, p2.x),
-              y: Math.min(p1.y, p2.y),
-              width: Math.abs(p2.x - p1.x),
-              height: Math.abs(p2.y - p1.y),
+            const bx = Math.min(p1.x, p2.x);
+            const by = Math.min(p1.y, p2.y);
+            const bw = Math.abs(p2.x - p1.x);
+            const bh = Math.abs(p2.y - p1.y);
+            const r = Math.max(0, Math.min(Number(annotation.borderRadius) || 0, bw / 2, bh / 2));
+            const bWidth = Number(annotation.borderWidth) || 1.5;
+            const path =
+              r > 0
+                ? `M ${r} 0 L ${bw - r} 0 Q ${bw} 0 ${bw} ${r} L ${bw} ${bh - r} Q ${bw} ${bh} ${bw - r} ${bh} L ${r} ${bh} Q 0 ${bh} 0 ${bh - r} L 0 ${r} Q 0 0 ${r} 0 Z`
+                : `M 0 0 L ${bw} 0 L ${bw} ${bh} L 0 ${bh} Z`;
+            page.drawSvgPath(path, {
+              x: bx,
+              y: by + bh,
               borderColor: hexToRgb(annotation.borderColor),
-              borderWidth: 1.5,
-              opacity: 0,
+              borderWidth: bWidth,
               borderOpacity: 1,
             });
           }
