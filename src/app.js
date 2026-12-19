@@ -4708,6 +4708,7 @@
         }
         if (copied.length) {
           copiedAnnotations = copied;
+          syncTextClipboard(copied);
           toast(copied.length > 1 ? `${copied.length} figuras copiadas` : 'Figura copiada');
         }
         return;
@@ -4940,6 +4941,134 @@
     });
 
     let copiedAnnotations = [];
+    let lastCopiedText = null;
+    const syncTextClipboard = (copied) => {
+      const textItems = copied.filter((ann) => ann.type === 'text' && (ann.text || '').trim());
+      if (textItems.length) {
+        const joined = textItems.map((ann) => ann.text).join('\n\n');
+        lastCopiedText = joined;
+        navigator.clipboard?.writeText(joined).catch(() => {});
+      } else {
+        lastCopiedText = null;
+      }
+    };
+
+    const pasteInternalAnnotations = () => {
+      if (!copiedAnnotations.length || !state.pages.length) return false;
+      const page = state.pages[state.current] || state.pages[0];
+      const pageId = page.id;
+      pushHistory(false);
+      const list = state.annotations.get(pageId) || [];
+      const pasted = [];
+      const nextCopied = [];
+      const d = 0.02;
+      for (const src of copiedAnnotations) {
+        const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
+        clone.id = uid('ann');
+        if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
+        if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
+        if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
+        if (typeof clone.y1 === 'number') clone.y1 = clamp(clone.y1 + d, 0, 0.98);
+        if (typeof clone.x2 === 'number') clone.x2 = clamp(clone.x2 + d, 0, 0.98);
+        if (typeof clone.y2 === 'number') clone.y2 = clamp(clone.y2 + d, 0, 0.98);
+        if (Array.isArray(clone.points)) {
+          clone.points = clone.points.map((pt) =>
+            Array.isArray(pt) ? [clamp(pt[0] + d, 0, 1), clamp(pt[1] + d, 0, 1)] : { x: clamp(pt.x + d, 0, 1), y: clamp(pt.y + d, 0, 1) },
+          );
+        }
+        list.push(clone);
+        pasted.push({ pageId, id: clone.id });
+        nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) });
+      }
+      state.annotations.set(pageId, list);
+      state.multiSelection = pasted;
+      state.selection = pasted[pasted.length - 1] || null;
+      copiedAnnotations = nextCopied;
+      setDirty(true);
+      const ov = document.querySelector(`.page-overlay[data-page-id="${pageId}"]`);
+      if (ov) paintOverlay(ov, pageId, ov.clientWidth, ov.clientHeight);
+      return true;
+    };
+
+    window.addEventListener('paste', (event) => {
+      const target = event.target;
+      const typing =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (typing || !state.pages.length) return;
+      const page = state.pages[state.current] || state.pages[0];
+      const pageId = page.id;
+
+      const items = Array.from(event.clipboardData?.items || []);
+      const imgItem = items.find((item) => item.type && item.type.startsWith('image/'));
+      if (imgItem) {
+        const blob = imgItem.getAsFile();
+        if (blob) {
+          event.preventDefault();
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || '');
+            const img = new Image();
+            img.onload = () => {
+              const aspect = img.width && img.height ? img.height / img.width : 0.6;
+              const pageAspect = page.width && page.height ? page.width / page.height : 0.7;
+              const w = 0.35;
+              const h = clamp(w * aspect * pageAspect, 0.05, 0.6);
+              const ann = {
+                id: uid('ann'),
+                type: 'signature',
+                dataUrl,
+                image: img,
+                x: clamp((1 - w) / 2, 0.02, 0.9),
+                y: clamp((1 - h) / 2, 0.02, 0.9),
+                w,
+                h,
+                opacity: 1,
+              };
+              pushHistory(false);
+              const list = state.annotations.get(pageId) || [];
+              list.push(ann);
+              state.annotations.set(pageId, list);
+              setSingleSelection(pageId, ann.id);
+              setDirty(true);
+              redrawPage(pageId);
+              toast('Imagen pegada');
+            };
+            img.src = dataUrl;
+          };
+          reader.readAsDataURL(blob);
+          return;
+        }
+      }
+
+      const text = event.clipboardData?.getData('text/plain') || '';
+      if (text && text.trim() && text !== lastCopiedText) {
+        event.preventDefault();
+        const ann = {
+          id: uid('ann'),
+          type: 'text',
+          text,
+          x: 0.15,
+          y: 0.15,
+          color: state.textColor || '#2c2c2e',
+          size: state.fontSize || 14,
+          align: 'left',
+        };
+        pushHistory(false);
+        const list = state.annotations.get(pageId) || [];
+        list.push(ann);
+        state.annotations.set(pageId, list);
+        setSingleSelection(pageId, ann.id);
+        setDirty(true);
+        redrawPage(pageId);
+        toast('Texto pegado');
+        return;
+      }
+
+      if (pasteInternalAnnotations()) {
+        event.preventDefault();
+      }
+    });
+
     window.addEventListener('keydown', (event) => {
       const target = event.target;
       const typing =
@@ -4957,6 +5086,7 @@
           }
           if (copied.length) {
             copiedAnnotations = copied;
+            syncTextClipboard(copied);
             event.preventDefault();
             toast(copied.length > 1 ? `${copied.length} figuras copiadas` : 'Figura copiada');
             return;
@@ -4964,6 +5094,9 @@
         }
       }
       if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+        return;
+      }
+      if (false && !typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
         if (copiedAnnotations.length && state.pages.length) {
           const page = state.pages[state.current] || state.pages[0];
           const pageId = page.id;
