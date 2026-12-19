@@ -1130,12 +1130,30 @@
             },
           },
         };
-        if (rot === 90) apDict.Matrix = [0, -1, 1, 0, 0, bh];
-        else if (rot === 180) apDict.Matrix = [-1, 0, 0, -1, bw, bh];
-        else if (rot === 270) apDict.Matrix = [0, 1, -1, 0, bw, 0];
+        if (rot === 90) apDict.Matrix = [0, 1, -1, 0, uh, 0];
+        else if (rot === 180) apDict.Matrix = [-1, 0, 0, -1, uw, uh];
+        else if (rot === 270) apDict.Matrix = [0, -1, 1, 0, 0, uw];
         const apStream = doc.context.stream(apBytes, apDict);
         const apRef = doc.context.register(apStream);
         dict.set(PDFName.of('AP'), doc.context.obj({ N: apRef }));
+
+        const hex = /^#[0-9a-fA-F]{6}$/.test(ann.color || '') ? ann.color : '#2c2c2e';
+        const align = ann.align === 'center' || ann.align === 'right' ? ann.align : 'left';
+        const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const weight = ann.bold ? 'font-weight:bold;' : '';
+        const style = ann.italic ? 'font-style:italic;' : '';
+        const css = `font-size:${size}pt;text-align:${align};color:${hex};font-family:Helvetica;${weight}${style}`;
+        const paras = String(ann.text || '')
+          .split(/\r?\n/)
+          .map((line) => `<p dir="ltr"><span style="${css}">${esc(line)}</span></p>`)
+          .join('');
+        dict.set(PDFName.of('DS'), PDFString.of(`font: ${ann.bold ? 'bold ' : ''}${ann.italic ? 'italic ' : ''}${size}pt Helvetica; color: ${hex}`));
+        dict.set(
+          PDFName.of('RC'),
+          PDFString.of(
+            `<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:APIVersion="Acrobat:11.0.0" xfa:spec="2.0.2" style="${css}">${paras}</body>`,
+          ),
+        );
       } else {
         dict.set(PDFName.of('C'), doc.context.obj([r, g, b]));
       }
