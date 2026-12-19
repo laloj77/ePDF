@@ -2833,3 +2833,30 @@ body.platform-darwin .compare-head {
   cursor: grab;
   -webkit-app-region: no-drag;
 }
+
+.paste-in-pop {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  width: 280px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--panel, #fff);
+  color: inherit;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.paste-in-pop .pip-title { font-weight: 600; font-size: 14px; }
+.paste-in-pop .pip-field { display: flex; flex-direction: column; gap: 4px; }
+.paste-in-pop .pip-pages { padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(120,120,128,.4); font: inherit; }
+.paste-in-pop .pip-pages.invalid { border-color: #ff3b30; }
+.paste-in-pop .pip-hint, .paste-in-pop .pip-mode { font-size: 11px; opacity: .7; }
+.paste-in-pop .pip-toggle { justify-content: space-between; display: flex; align-items: center; gap: 8px; }
+.paste-in-pop .pip-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.paste-in-pop button { padding: 5px 12px; border-radius: 6px; border: 1px solid rgba(120,120,128,.4); background: transparent; color: inherit; cursor: pointer; }
+.paste-in-pop button.primary { background: #0a84ff; border-color: #0a84ff; color: #fff; }

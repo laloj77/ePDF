@@ -4882,7 +4882,7 @@
         return;
       }
       if (res.action === 'paste-in') {
-        toast('Pegar en… (pendiente de configurar)');
+        openPasteInPopover(pageId);
         return;
       }
       if (!res.prop) return;
@@ -5091,6 +5091,178 @@
         lastCopiedText = null;
       }
     };
+
+    const shiftAnnotation = (clone, dx, dy) => {
+      if (typeof clone.x === 'number') clone.x = clamp(clone.x + dx, 0, 0.99);
+      if (typeof clone.y === 'number') clone.y = clamp(clone.y + dy, 0, 0.99);
+      ['x1', 'x2'].forEach((k) => { if (typeof clone[k] === 'number') clone[k] = clamp(clone[k] + dx, 0, 1); });
+      ['y1', 'y2'].forEach((k) => { if (typeof clone[k] === 'number') clone[k] = clamp(clone[k] + dy, 0, 1); });
+      if (Array.isArray(clone.points)) {
+        clone.points = clone.points.map((pt) =>
+          Array.isArray(pt) ? [clamp(pt[0] + dx, 0, 1), clamp(pt[1] + dy, 0, 1)] : { x: clamp(pt.x + dx, 0, 1), y: clamp(pt.y + dy, 0, 1) },
+        );
+      }
+    };
+
+    const groupBounds = (items) => {
+      let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+      for (const a of items) {
+        const b = annotationBounds(a, 1000, 1000, 1);
+        x0 = Math.min(x0, b.x / 1000); y0 = Math.min(y0, b.y / 1000);
+        x1 = Math.max(x1, (b.x + b.w) / 1000); y1 = Math.max(y1, (b.y + b.h) / 1000);
+      }
+      return { x: x0, y: y0, w: Math.max(0.005, x1 - x0), h: Math.max(0.005, y1 - y0) };
+    };
+
+    const parsePageList = (text, total) => {
+      const out = new Set();
+      String(text || '').split(/[,;\s]+/).forEach((part) => {
+        if (!part) return;
+        const m = part.match(/^(\d+)(?:-(\d+))?$/);
+        if (!m) return;
+        let a = parseInt(m[1], 10); let b = m[2] ? parseInt(m[2], 10) : a;
+        if (a > b) [a, b] = [b, a];
+        for (let i = a; i <= b; i += 1) if (i >= 1 && i <= total) out.add(i - 1);
+      });
+      return [...out].sort((x, y) => x - y);
+    };
+
+    // Busca un hueco libre (sin contenido ni anotaciones) del tamaño del grupo copiado.
+    const findBlankSpot = async (model, box) => {
+      const W = 240;
+      const ratio = (model.height || 841.89) / (model.width || 595.28);
+      let cw = W; let ch = Math.round(W * ratio);
+      const cv = document.createElement('canvas');
+      try {
+        const page = await state.pdf.getPage(state.pages.indexOf(model) + 1);
+        const vp0 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: W / vp0.width });
+        cw = Math.max(1, Math.round(vp.width)); ch = Math.max(1, Math.round(vp.height));
+        cv.width = cw; cv.height = ch;
+        const c = cv.getContext('2d');
+        c.fillStyle = '#fff'; c.fillRect(0, 0, cw, ch);
+        await page.render({ canvasContext: c, viewport: vp }).promise;
+      } catch {
+        cv.width = cw; cv.height = ch;
+      }
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#000';
+      for (const a of state.annotations.get(model.id) || []) {
+        const b = annotationBounds(a, cw, ch, 1);
+        ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
+      }
+      const data = ctx.getImageData(0, 0, cw, ch).data;
+      const I = new Int32Array((cw + 1) * (ch + 1));
+      for (let y = 0; y < ch; y += 1) {
+        let row = 0;
+        for (let x = 0; x < cw; x += 1) {
+          const k = (y * cw + x) * 4;
+          if (data[k] + data[k + 1] + data[k + 2] < 690) row += 1;
+          I[(y + 1) * (cw + 1) + x + 1] = I[y * (cw + 1) + x + 1] + row;
+        }
+      }
+      const margin = 3;
+      const bw = Math.ceil(box.w * cw) + margin * 2;
+      const bh = Math.ceil(box.h * ch) + margin * 2;
+      if (bw > cw || bh > ch) return null;
+      const ox = box.x * cw - margin; const oy = box.y * ch - margin;
+      let best = null; let bestD = Infinity;
+      for (let y = 0; y + bh <= ch; y += 2) {
+        for (let x = 0; x + bw <= cw; x += 2) {
+          const sum = I[(y + bh) * (cw + 1) + x + bw] - I[y * (cw + 1) + x + bw] - I[(y + bh) * (cw + 1) + x] + I[y * (cw + 1) + x];
+          if (sum) continue;
+          const d = (x - ox) ** 2 + (y - oy) ** 2;
+          if (d < bestD) { bestD = d; best = { x: (x + margin) / cw, y: (y + margin) / ch }; }
+        }
+      }
+      return best;
+    };
+
+    const pasteToPages = async (indices, blank) => {
+      if (!copiedAnnotations.length) return;
+      const box = groupBounds(copiedAnnotations);
+      pushHistory(false);
+      const pasted = [];
+      let failed = 0;
+      for (const idx of indices) {
+        const model = state.pages[idx];
+        if (!model) continue;
+        let dx = 0; let dy = 0;
+        if (blank) {
+          const spot = await findBlankSpot(model, box);
+          if (!spot) { failed += 1; continue; }
+          dx = spot.x - box.x; dy = spot.y - box.y;
+        }
+        const list = state.annotations.get(model.id) || [];
+        for (const src of copiedAnnotations) {
+          const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
+          clone.id = uid('ann');
+          shiftAnnotation(clone, dx, dy);
+          list.push(clone);
+          pasted.push({ pageId: model.id, id: clone.id });
+        }
+        state.annotations.set(model.id, list);
+        redrawPage(model.id);
+      }
+      if (pasted.length) {
+        state.multiSelection = pasted;
+        state.selection = pasted[pasted.length - 1];
+        setDirty(true);
+      }
+      const ok = indices.length - failed;
+      toast(failed ? `Pegado en ${ok} página(s); sin hueco libre en ${failed}` : `Pegado en ${ok} página(s)`);
+    };
+
+    function openPasteInPopover(pageId) {
+      if (!copiedAnnotations.length) { toast('No hay nada copiado'); return; }
+      document.querySelector('.paste-in-pop')?.remove();
+      const current = Math.max(0, state.pages.findIndex((p) => p.id === pageId)) + 1;
+      const pop = document.createElement('div');
+      pop.className = 'paste-in-pop';
+      pop.innerHTML = `
+        <div class="pip-title">Pegar en…</div>
+        <label class="pip-field">Páginas
+          <input type="text" class="pip-pages" value="${current}" placeholder="Ej.: 5, 8, 11-13" />
+        </label>
+        <div class="pip-hint">Total: ${state.pages.length} · <a href="#" class="pip-all">Todas</a></div>
+        <label class="autosave-toggle pip-toggle">
+          <span>Buscar hueco en blanco</span>
+          <input type="checkbox" class="pip-blank" />
+          <span class="ios-switch" aria-hidden="true"></span>
+        </label>
+        <div class="pip-mode">Mismo punto de la hoja</div>
+        <div class="pip-actions">
+          <button type="button" class="pip-cancel">Cancelar</button>
+          <button type="button" class="pip-ok primary">Pegar</button>
+        </div>`;
+      document.body.append(pop);
+      const input = pop.querySelector('.pip-pages');
+      const chk = pop.querySelector('.pip-blank');
+      const mode = pop.querySelector('.pip-mode');
+      chk.addEventListener('change', () => {
+        mode.textContent = chk.checked ? 'Sin tapar nada de la hoja' : 'Mismo punto de la hoja';
+      });
+      pop.querySelector('.pip-all').addEventListener('click', (e) => {
+        e.preventDefault();
+        input.value = `1-${state.pages.length}`;
+      });
+      const close = () => { pop.remove(); document.removeEventListener('keydown', onKey, true); };
+      const run = async () => {
+        const indices = parsePageList(input.value, state.pages.length);
+        if (!indices.length) { input.classList.add('invalid'); return; }
+        close();
+        await pasteToPages(indices, chk.checked);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        else if (e.key === 'Enter') { e.preventDefault(); run(); }
+      };
+      document.addEventListener('keydown', onKey, true);
+      pop.querySelector('.pip-cancel').addEventListener('click', close);
+      pop.querySelector('.pip-ok').addEventListener('click', run);
+      input.focus();
+      input.select();
+    }
 
     const pasteInternalAnnotations = () => {
       if (!copiedAnnotations.length || !state.pages.length) return false;
