@@ -1054,11 +1054,83 @@
         Type: 'Annot',
         Subtype: subtype,
         Rect: [x1, y1, x2, y2],
-        C: [r, g, b],
         F: 4,
         Contents: PDFString.of(String(ann.text || '')),
         LaloData: PDFString.of(encodeURIComponent(JSON.stringify(serializable))),
       });
+      if (ann.type === 'text') {
+        const size = Number(ann.size) || 14;
+        dict.set(PDFName.of('DA'), PDFString.of(`${r} ${g} ${b} rg /Helv ${size} Tf`));
+        dict.set(PDFName.of('BS'), doc.context.obj({ W: 0 }));
+
+        const bw = Math.max(1, x2 - x1);
+        const bh = Math.max(1, y2 - y1);
+        const ops = [];
+        if (ann.borderColor && ann.borderColor !== 'none') {
+          const [br, bg, bb] = hexToRgbArray(ann.borderColor);
+          const bWidth = Number(ann.borderWidth) || 1.5;
+          const half = bWidth / 2;
+          const rx = half;
+          const ry = half;
+          const rw = Math.max(1, bw - bWidth);
+          const rh = Math.max(1, bh - bWidth);
+          const rad = Math.max(0, Math.min(Number(ann.borderRadius) || 0, rw / 2, rh / 2));
+          ops.push(`q ${br} ${bg} ${bb} RG ${bWidth} w`);
+          if (rad > 0) {
+            const k = rad * 0.55228475;
+            ops.push(
+              `${rx + rad} ${ry} m`,
+              `${rx + rw - rad} ${ry} l`,
+              `${rx + rw - rad + k} ${ry} ${rx + rw} ${ry + rad - k} ${rx + rw} ${ry + rad} c`,
+              `${rx + rw} ${ry + rh - rad} l`,
+              `${rx + rw} ${ry + rh - rad + k} ${rx + rw - rad + k} ${ry + rh} ${rx + rw - rad} ${ry + rh} c`,
+              `${rx + rad} ${ry + rh} l`,
+              `${rx + rad - k} ${ry + rh} ${rx} ${ry + rh - rad + k} ${rx} ${ry + rh - rad} c`,
+              `${rx} ${ry + rad} l`,
+              `${rx} ${ry + rad - k} ${rx + rad - k} ${ry} ${rx + rad} ${ry} c`,
+              'S Q',
+            );
+          } else {
+            ops.push(`${rx} ${ry} ${rw} ${rh} re S Q`);
+          }
+        }
+        const safeText = String(ann.text || '')
+          .replace(/[^\x20-\x7E\xA0-\xFF]/g, '?')
+          .replace(/\\/g, '\\\\')
+          .replace(/\(/g, '\\(')
+          .replace(/\)/g, '\\)');
+        if (safeText) {
+          const lines = safeText.split(/\r?\n/);
+          const padX = 6;
+          const lineH = size * 1.28;
+          ops.push(`BT /Helv ${size} Tf ${r} ${g} ${b} rg`);
+          lines.forEach((line, idx) => {
+            const ty = Math.max(2, bh - size - 4 - idx * lineH);
+            ops.push(`1 0 0 1 ${padX} ${ty} Tm (${line}) Tj`);
+          });
+          ops.push('ET');
+        }
+        const apBytes = new TextEncoder().encode(ops.join('\n'));
+        const apStream = doc.context.stream(apBytes, {
+          Type: PDFName.of('XObject'),
+          Subtype: PDFName.of('Form'),
+          BBox: [0, 0, bw, bh],
+          Resources: {
+            Font: {
+              Helv: {
+                Type: PDFName.of('Font'),
+                Subtype: PDFName.of('Type1'),
+                BaseFont: PDFName.of('Helvetica'),
+                Encoding: PDFName.of('WinAnsiEncoding'),
+              },
+            },
+          },
+        });
+        const apRef = doc.context.register(apStream);
+        dict.set(PDFName.of('AP'), doc.context.obj({ N: apRef }));
+      } else {
+        dict.set(PDFName.of('C'), doc.context.obj([r, g, b]));
+      }
       if (ann.type === 'highlight') {
         dict.set(PDFName.of('CA'), PDFNumber.of(0.35));
       }
