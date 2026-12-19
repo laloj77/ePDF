@@ -104,13 +104,13 @@ Este documento contiene la lista completa de características planificadas, prio
 - [ ] **Depurar el código para mayor fluidez:** optimizar bucles de renderizado, eventos y gestión de estado para que la aplicación responda con más suavidad.
 - [ ] **Compatibilidad con Acrobat Reader:** revisar y asegurar que todos los PDFs editados y guardados (anotaciones, fuentes, bordes, símbolos, formularios) se visualicen correctamente en Adobe Acrobat Reader.
 - [x] ~~**Selección múltiple de elementos (`Ctrl + clic`):** poder seleccionar varios elementos/anotaciones a la vez usando la tecla `Ctrl`.~~
-- [ ] **Menú contextual de copiar y pegar en anotaciones:** al hacer clic derecho sobre uno o varios elementos seleccionados, mostrar *Copiar*, *Pegar* y *Pegar en…* con un popover para elegir páginas (ej. `5, 8, 11, 13, 23`) y dos modos:
-  - *Mismo sitio:* pegar en la misma posición horizontal y vertical que el original.
-  - *En un hueco en blanco:* buscar automáticamente un espacio libre en cada página indicada para no solapar con texto existente.
+- [x] ~~**Menú contextual de copiar y pegar en anotaciones:** al hacer clic derecho sobre uno o varios elementos seleccionados, mostrar *Copiar*, *Pegar* y *Pegar en…* con un popover para elegir páginas (ej. `5, 8, 11, 13, 23`) y dos modos:~~
+  - ~~*Mismo sitio:* pegar en la misma posición horizontal y vertical que el original.~~
+  - ~~*En un hueco en blanco:* buscar automáticamente un espacio libre en cada página indicada para no solapar con texto existente.~~
 - [ ] **Mejoras en el Cuadro de Texto (v2):**
   - ~~Editar con doble clic directamente sin necesidad de abrir la barra de edición; al activar la barra de edición, mantenerla siempre fija en la parte superior de la ventana.~~
   - ~~Añadir tamaños de letra `7`, `6` y `5`.~~
-  - Corregir bordes redondeados (actualmente salen rectos al guardar).
+  - 🔴 <span style="color:#d93025">**No se puede realizar por limitaciones de Acrobat Reader:** corregir bordes redondeados (al mover o editar un cuadro de texto estándar en Acrobat, regenera la apariencia con esquinas rectas).</span>
   - Corregir margen horizontal interno al guardar en PDF (en Acrobat Reader el texto se solapa con los bordes verticales izquierdo y derecho).
 - [ ] **Codificación de símbolos en PDF guardado (Acrobat Reader):** corregir que símbolos como las comillas `""` o el `€` aparezcan como `?` al abrir el PDF guardado en Acrobat Reader.
 - [ ] **Revisar OCR**
