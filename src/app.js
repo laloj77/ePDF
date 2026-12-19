@@ -1064,7 +1064,6 @@
         const bWidth = hasBorder ? Number(ann.borderWidth) || 1.5 : 0;
         const strokeRgb = hasBorder ? hexToRgbArray(ann.borderColor).join(' ') : `${r} ${g} ${b}`;
         dict.set(PDFName.of('DA'), PDFString.of(`${strokeRgb} RG ${r} ${g} ${b} rg /Helv ${size} Tf`));
-        if (hasBorder) dict.set(PDFName.of('C'), doc.context.obj(hexToRgbArray(ann.borderColor)));
         if (normAngle(rotation)) dict.set(PDFName.of('Rotate'), PDFNumber.of(normAngle(rotation)));
         dict.set(PDFName.of('BS'), doc.context.obj({ W: bWidth }));
 
@@ -1116,6 +1115,17 @@
             ops.push(`1 0 0 1 ${padX} ${ty} Tm (${line}) Tj`);
           });
           ops.push('ET');
+          if (ann.underline || ann.strike) {
+            ops.push(`q ${r} ${g} ${b} RG ${Math.max(0.5, size * 0.06)} w`);
+            lines.forEach((line, idx) => {
+              const ty = Math.max(2, uh - size - 4 - idx * lineH);
+              const lw = line.replace(/\\(.)/g, '$1').length * size * 0.5;
+              const lx = ann.align === 'center' ? (uw - lw) / 2 : ann.align === 'right' ? uw - padX - lw : padX;
+              if (ann.underline) ops.push(`${lx} ${ty - size * 0.12} m ${lx + lw} ${ty - size * 0.12} l S`);
+              if (ann.strike) ops.push(`${lx} ${ty + size * 0.3} m ${lx + lw} ${ty + size * 0.3} l S`);
+            });
+            ops.push('Q');
+          }
         }
         const apBytes = new TextEncoder().encode(ops.join('\n'));
         const apDict = {
@@ -1145,7 +1155,8 @@
         const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const weight = ann.bold ? 'font-weight:bold;' : '';
         const style = ann.italic ? 'font-style:italic;' : '';
-        const css = `font-size:${size}pt;text-align:${align};color:${hex};font-family:Helvetica;${weight}${style}`;
+        const deco = [ann.underline ? 'underline' : '', ann.strike ? 'line-through' : ''].filter(Boolean).join(' ');
+        const css = `font-size:${size}pt;text-align:${align};${deco ? `text-decoration:${deco};` : ''}color:${hex};font-family:Helvetica;${weight}${style}`;
         const paras = String(ann.text || '')
           .split(/\r?\n/)
           .map((line) => `<p dir="ltr"><span style="${css}">${esc(line)}</span></p>`)
