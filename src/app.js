@@ -4832,7 +4832,7 @@
         for (const item of items) {
           const ann = getAnnotation(item.pageId, item.id);
           if (ann) {
-            copied.push({ ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}) });
+            copied.push({ ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}), __srcPage: item.pageId });
           }
         }
         if (copied.length) {
@@ -4857,6 +4857,7 @@
           for (const src of copiedAnnotations) {
             const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
             clone.id = uid('ann');
+            rescaleForPage(clone, pageId, clone.x ?? clone.x1 ?? 0, clone.y ?? clone.y1 ?? 0);
             if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
             if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
             if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
@@ -4870,7 +4871,7 @@
             }
             list.push(clone);
             pasted.push({ pageId, id: clone.id });
-            nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) });
+            nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}), __srcPage: pageId });
           }
           state.annotations.set(pageId, list);
           state.multiSelection = pasted;
@@ -5104,6 +5105,30 @@
       }
     };
 
+    const pageDims = (pageId) => {
+      const m = state.pages.find((p) => p.id === pageId);
+      return m ? { w: m.width || 595.28, h: m.height || 841.89 } : null;
+    };
+    // Reescala coordenadas normalizadas para mantener el tamaño físico al pegar en otra página.
+    const rescaleForPage = (clone, targetPageId, ox, oy) => {
+      const src = pageDims(clone.__srcPage);
+      const dst = pageDims(targetPageId);
+      delete clone.__srcPage;
+      if (!src || !dst) return;
+      const sx = src.w / dst.w; const sy = src.h / dst.h;
+      if (Math.abs(sx - 1) < 1e-3 && Math.abs(sy - 1) < 1e-3) return;
+      const fx = (v) => ox + (v - ox) * sx; const fy = (v) => oy + (v - oy) * sy;
+      if (typeof clone.x === 'number') clone.x = fx(clone.x);
+      if (typeof clone.y === 'number') clone.y = fy(clone.y);
+      if (typeof clone.w === 'number') clone.w *= sx;
+      if (typeof clone.h === 'number') clone.h *= sy;
+      ['x1', 'x2'].forEach((k) => { if (typeof clone[k] === 'number') clone[k] = fx(clone[k]); });
+      ['y1', 'y2'].forEach((k) => { if (typeof clone[k] === 'number') clone[k] = fy(clone[k]); });
+      if (Array.isArray(clone.points)) {
+        clone.points = clone.points.map((pt) => (Array.isArray(pt) ? [fx(pt[0]), fy(pt[1])] : { x: fx(pt.x), y: fy(pt.y) }));
+      }
+    };
+
     const groupBounds = (items) => {
       let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
       for (const a of items) {
@@ -5190,8 +5215,11 @@
         const model = state.pages[idx];
         if (!model) continue;
         let dx = 0; let dy = 0;
+        const src = pageDims(copiedAnnotations[0].__srcPage);
+        const dst = pageDims(model.id);
+        const pbox = src && dst ? { ...box, w: box.w * src.w / dst.w, h: box.h * src.h / dst.h } : box;
         if (blank) {
-          const spot = await findBlankSpot(model, box);
+          const spot = await findBlankSpot(model, pbox);
           if (!spot) { failed += 1; continue; }
           dx = spot.x - box.x; dy = spot.y - box.y;
         }
@@ -5199,6 +5227,7 @@
         for (const src of copiedAnnotations) {
           const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
           clone.id = uid('ann');
+          rescaleForPage(clone, model.id, box.x, box.y);
           shiftAnnotation(clone, dx, dy);
           list.push(clone);
           pasted.push({ pageId: model.id, id: clone.id });
@@ -5278,6 +5307,7 @@
       for (const src of copiedAnnotations) {
         const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
         clone.id = uid('ann');
+        rescaleForPage(clone, pageId, clone.x ?? clone.x1 ?? 0, clone.y ?? clone.y1 ?? 0);
         if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
         if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
         if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
@@ -5291,7 +5321,7 @@
         }
         list.push(clone);
         pasted.push({ pageId, id: clone.id });
-        nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) });
+        nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}), __srcPage: pageId });
       }
       state.annotations.set(pageId, list);
       state.multiSelection = pasted;
@@ -5399,7 +5429,7 @@
           for (const item of items) {
             const ann = getAnnotation(item.pageId, item.id);
             if (ann) {
-              copied.push({ ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}) });
+              copied.push({ ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}), __srcPage: item.pageId });
             }
           }
           if (copied.length) {
@@ -5431,6 +5461,7 @@
           for (const src of copiedAnnotations) {
             const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
             clone.id = uid('ann');
+            rescaleForPage(clone, pageId, clone.x ?? clone.x1 ?? 0, clone.y ?? clone.y1 ?? 0);
             if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
             if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
             if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
@@ -5442,7 +5473,7 @@
             }
             list.push(clone);
             pasted.push({ pageId, id: clone.id });
-            nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) });
+            nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}), __srcPage: pageId });
           }
           state.annotations.set(pageId, list);
           state.multiSelection = pasted;
