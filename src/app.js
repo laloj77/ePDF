@@ -1100,26 +1100,45 @@
             ops.push(`${rx} ${ry} ${rw} ${rh} re S Q`);
           }
         }
-        const safeText = String(ann.text || '')
-          .replace(/[^\x20-\x7E\xA0-\xFF]/g, '?')
-          .replace(/\\/g, '\\\\')
-          .replace(/\(/g, '\\(')
-          .replace(/\)/g, '\\)');
-        if (safeText) {
-          const lines = safeText.split(/\r?\n/);
+        const winAnsiMap = {
+          '\u20AC': 0x80, '\u201A': 0x82, '\u0192': 0x83, '\u201E': 0x84,
+          '\u2026': 0x85, '\u2020': 0x86, '\u2021': 0x87, '\u02C6': 0x88,
+          '\u2030': 0x89, '\u0160': 0x8A, '\u2039': 0x8B, '\u0152': 0x8C,
+          '\u017D': 0x8E, '\u2018': 0x91, '\u2019': 0x92, '\u201C': 0x93,
+          '\u201D': 0x94, '\u2022': 0x95, '\u2013': 0x96, '\u2014': 0x97,
+          '\u02DC': 0x98, '\u2122': 0x99, '\u0161': 0x9A, '\u203A': 0x9B,
+          '\u0153': 0x9C, '\u017E': 0x9E, '\u0178': 0x9F,
+        };
+        const encodeWinAnsiHex = (str) => {
+          let hex = '';
+          for (const ch of str) {
+            const code = ch.charCodeAt(0);
+            let byte = 0x3f;
+            if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) {
+              byte = code;
+            } else if (winAnsiMap[ch] !== undefined) {
+              byte = winAnsiMap[ch];
+            }
+            hex += byte.toString(16).toUpperCase().padStart(2, '0');
+          }
+          return hex;
+        };
+        const rawText = String(ann.text || '');
+        if (rawText) {
+          const lines = rawText.split(/\r?\n/);
           const padX = 6;
           const lineH = size * 1.28;
           ops.push(`BT /Helv ${size} Tf ${r} ${g} ${b} rg`);
           lines.forEach((line, idx) => {
             const ty = Math.max(2, uh - size - 4 - idx * lineH);
-            ops.push(`1 0 0 1 ${padX} ${ty} Tm (${line}) Tj`);
+            ops.push(`1 0 0 1 ${padX} ${ty} Tm <${encodeWinAnsiHex(line)}> Tj`);
           });
           ops.push('ET');
           if (ann.underline || ann.strike) {
             ops.push(`q ${r} ${g} ${b} RG ${Math.max(0.5, size * 0.06)} w`);
             lines.forEach((line, idx) => {
               const ty = Math.max(2, uh - size - 4 - idx * lineH);
-              const lw = line.replace(/\\(.)/g, '$1').length * size * 0.5;
+              const lw = line.length * size * 0.5;
               const lx = ann.align === 'center' ? (uw - lw) / 2 : ann.align === 'right' ? uw - padX - lw : padX;
               if (ann.underline) ops.push(`${lx} ${ty - size * 0.12} m ${lx + lw} ${ty - size * 0.12} l S`);
               if (ann.strike) ops.push(`${lx} ${ty + size * 0.3} m ${lx + lw} ${ty + size * 0.3} l S`);
