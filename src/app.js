@@ -5110,9 +5110,20 @@
       return m ? { w: m.width || 595.28, h: m.height || 841.89 } : null;
     };
     // Reescala coordenadas normalizadas para mantener el tamaño físico al pegar en otra página.
-    const rescaleForPage = (clone, targetPageId, ox, oy) => {
-      const src = pageDims(clone.__srcPage);
-      const dst = pageDims(targetPageId);
+    // Tamaño real de la página (en puntos, ya rotada) según pdf.js.
+    const realDims = async (pageId) => {
+      const idx = state.pages.findIndex((p) => p.id === pageId);
+      if (idx < 0 || !state.pdf) return pageDims(pageId);
+      try {
+        const vp = (await state.pdf.getPage(idx + 1)).getViewport({ scale: 1 });
+        return { w: vp.width, h: vp.height };
+      } catch {
+        return pageDims(pageId);
+      }
+    };
+    const rescaleForPage = (clone, targetPageId, ox, oy, srcD, dstD) => {
+      const src = srcD || pageDims(clone.__srcPage);
+      const dst = dstD || pageDims(targetPageId);
       delete clone.__srcPage;
       if (!src || !dst) return;
       const sx = src.w / dst.w; const sy = src.h / dst.h;
@@ -5208,6 +5219,8 @@
     const pasteToPages = async (indices, blank) => {
       if (!copiedAnnotations.length) return;
       const box = groupBounds(copiedAnnotations);
+      const srcPageId = copiedAnnotations[0].__srcPage;
+      const srcDims = await realDims(srcPageId);
       pushHistory(false);
       const pasted = [];
       let failed = 0;
@@ -5217,7 +5230,8 @@
         let dx = 0; let dy = 0;
         const src = pageDims(copiedAnnotations[0].__srcPage);
         const dst = pageDims(model.id);
-        const pbox = box;
+        const dstDims = await realDims(model.id);
+        const pbox = srcDims && dstDims ? { ...box, w: box.w * srcDims.w / dstDims.w, h: box.h * srcDims.h / dstDims.h } : box;
         if (blank) {
           const spot = await findBlankSpot(model, pbox);
           if (!spot) { failed += 1; continue; }
@@ -5227,7 +5241,8 @@
         for (const src of copiedAnnotations) {
           const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
           clone.id = uid('ann');
-          delete clone.__srcPage;
+          clone.__srcPage = srcPageId;
+          rescaleForPage(clone, model.id, box.x, box.y, srcDims, dstDims);
           shiftAnnotation(clone, dx, dy);
           list.push(clone);
           pasted.push({ pageId: model.id, id: clone.id });
