@@ -5217,7 +5217,7 @@
         let dx = 0; let dy = 0;
         const src = pageDims(copiedAnnotations[0].__srcPage);
         const dst = pageDims(model.id);
-        const pbox = src && dst ? { ...box, w: box.w * src.w / dst.w, h: box.h * src.h / dst.h } : box;
+        const pbox = box;
         if (blank) {
           const spot = await findBlankSpot(model, pbox);
           if (!spot) { failed += 1; continue; }
@@ -5227,7 +5227,7 @@
         for (const src of copiedAnnotations) {
           const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
           clone.id = uid('ann');
-          rescaleForPage(clone, model.id, box.x, box.y);
+          delete clone.__srcPage;
           shiftAnnotation(clone, dx, dy);
           list.push(clone);
           pasted.push({ pageId: model.id, id: clone.id });
