@@ -1062,7 +1062,10 @@
         const size = Number(ann.size) || 14;
         const hasBorder = !!(ann.borderColor && ann.borderColor !== 'none');
         const bWidth = hasBorder ? Number(ann.borderWidth) || 1.5 : 0;
-        dict.set(PDFName.of('DA'), PDFString.of(`${r} ${g} ${b} rg /Helv ${size} Tf`));
+        const strokeRgb = hasBorder ? hexToRgbArray(ann.borderColor).join(' ') : `${r} ${g} ${b}`;
+        dict.set(PDFName.of('DA'), PDFString.of(`${strokeRgb} RG ${r} ${g} ${b} rg /Helv ${size} Tf`));
+        if (hasBorder) dict.set(PDFName.of('C'), doc.context.obj(hexToRgbArray(ann.borderColor)));
+        if (normAngle(rotation)) dict.set(PDFName.of('Rotate'), PDFNumber.of(normAngle(rotation)));
         dict.set(PDFName.of('BS'), doc.context.obj({ W: bWidth }));
 
         const bw = Math.max(1, x2 - x1);
