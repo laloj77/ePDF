@@ -1108,6 +1108,7 @@ function registerIpc() {
       const template = [
         {
           label: 'Copiar',
+          enabled: current.canCopy !== false,
           click: () => {
             clicked = true;
             done({ action: 'copy' });

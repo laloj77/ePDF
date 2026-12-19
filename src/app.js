@@ -4683,19 +4683,29 @@
       const ny = clamp((event.clientY - rect.top) / rect.height, 0, 1);
       const scale = overlay.__scale || 1;
       const hit = findAnnotationAt(pageId, nx, ny, rect.width, rect.height, scale);
-      if (!hit) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!isAnnotationSelected(pageId, hit.id)) {
-        setSingleSelection(pageId, hit.id);
-      } else {
-        state.selection = { pageId, id: hit.id };
+      if (hit) {
+        if (!isAnnotationSelected(pageId, hit.id)) {
+          setSingleSelection(pageId, hit.id);
+        } else {
+          state.selection = { pageId, id: hit.id };
+        }
+        redrawPage(pageId);
       }
-      redrawPage(pageId);
-      const res = await window.lalo.showTextContextMenu({
-        ...hit,
-        canPaste: copiedAnnotations.length > 0,
-      });
+      const res = await window.lalo.showTextContextMenu(
+        hit
+          ? {
+              ...hit,
+              canCopy: true,
+              canPaste: copiedAnnotations.length > 0,
+            }
+          : {
+              type: '__blank__',
+              canCopy: false,
+              canPaste: copiedAnnotations.length > 0,
+            },
+      );
       if (!res) return;
       if (res.action === 'copy') {
         const items = getSelectedItems();
