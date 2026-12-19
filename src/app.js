@@ -5338,7 +5338,11 @@
       const typing =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (typing || !state.pages.length) return;
-      if (preferInternalPaste && pasteInternalAnnotations()) {
+      const clipText = (event.clipboardData?.getData('text/plain') || '').replace(/\r\n/g, '\n');
+      const clipHasImage = Array.from(event.clipboardData?.items || []).some((it) => it.type?.startsWith('image/'));
+      const sameAsOurs = lastCopiedText != null && clipText.trim() === lastCopiedText.replace(/\r\n/g, '\n').trim();
+      const nothingExternal = !clipText.trim() && !clipHasImage;
+      if ((preferInternalPaste || sameAsOurs || nothingExternal) && pasteInternalAnnotations()) {
         event.preventDefault();
         return;
       }
