@@ -1060,20 +1060,24 @@
       });
       if (ann.type === 'text') {
         const size = Number(ann.size) || 14;
+        const hasBorder = !!(ann.borderColor && ann.borderColor !== 'none');
+        const bWidth = hasBorder ? Number(ann.borderWidth) || 1.5 : 0;
         dict.set(PDFName.of('DA'), PDFString.of(`${r} ${g} ${b} rg /Helv ${size} Tf`));
-        dict.set(PDFName.of('BS'), doc.context.obj({ W: 0 }));
+        dict.set(PDFName.of('BS'), doc.context.obj({ W: bWidth }));
 
         const bw = Math.max(1, x2 - x1);
         const bh = Math.max(1, y2 - y1);
+        const rot = normAngle(rotation);
+        const uw = rot === 90 || rot === 270 ? bh : bw;
+        const uh = rot === 90 || rot === 270 ? bw : bh;
         const ops = [];
-        if (ann.borderColor && ann.borderColor !== 'none') {
+        if (hasBorder) {
           const [br, bg, bb] = hexToRgbArray(ann.borderColor);
-          const bWidth = Number(ann.borderWidth) || 1.5;
           const half = bWidth / 2;
           const rx = half;
           const ry = half;
-          const rw = Math.max(1, bw - bWidth);
-          const rh = Math.max(1, bh - bWidth);
+          const rw = Math.max(1, uw - bWidth);
+          const rh = Math.max(1, uh - bWidth);
           const rad = Math.max(0, Math.min(Number(ann.borderRadius) || 0, rw / 2, rh / 2));
           ops.push(`q ${br} ${bg} ${bb} RG ${bWidth} w`);
           if (rad > 0) {
@@ -1105,16 +1109,16 @@
           const lineH = size * 1.28;
           ops.push(`BT /Helv ${size} Tf ${r} ${g} ${b} rg`);
           lines.forEach((line, idx) => {
-            const ty = Math.max(2, bh - size - 4 - idx * lineH);
+            const ty = Math.max(2, uh - size - 4 - idx * lineH);
             ops.push(`1 0 0 1 ${padX} ${ty} Tm (${line}) Tj`);
           });
           ops.push('ET');
         }
         const apBytes = new TextEncoder().encode(ops.join('\n'));
-        const apStream = doc.context.stream(apBytes, {
+        const apDict = {
           Type: PDFName.of('XObject'),
           Subtype: PDFName.of('Form'),
-          BBox: [0, 0, bw, bh],
+          BBox: [0, 0, uw, uh],
           Resources: {
             Font: {
               Helv: {
@@ -1125,7 +1129,11 @@
               },
             },
           },
-        });
+        };
+        if (rot === 90) apDict.Matrix = [0, -1, 1, 0, 0, bh];
+        else if (rot === 180) apDict.Matrix = [-1, 0, 0, -1, bw, bh];
+        else if (rot === 270) apDict.Matrix = [0, 1, -1, 0, bw, 0];
+        const apStream = doc.context.stream(apBytes, apDict);
         const apRef = doc.context.register(apStream);
         dict.set(PDFName.of('AP'), doc.context.obj({ N: apRef }));
       } else {
