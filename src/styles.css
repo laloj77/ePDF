@@ -2843,9 +2843,10 @@ body.platform-darwin .compare-head {
   width: 280px;
   padding: 14px;
   border-radius: 12px;
-  background: var(--panel, #fff);
-  color: inherit;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  background: #2c2c2e;
+  color: #f2f2f7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -2853,9 +2854,10 @@ body.platform-darwin .compare-head {
 }
 .paste-in-pop .pip-title { font-weight: 600; font-size: 14px; }
 .paste-in-pop .pip-field { display: flex; flex-direction: column; gap: 4px; }
-.paste-in-pop .pip-pages { padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(120,120,128,.4); font: inherit; }
+.paste-in-pop .pip-pages { padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: #1c1c1e; color: #f2f2f7; font: inherit; }
+.paste-in-pop a { color: #64d2ff; }
 .paste-in-pop .pip-pages.invalid { border-color: #ff3b30; }
-.paste-in-pop .pip-hint, .paste-in-pop .pip-mode { font-size: 11px; opacity: .7; }
+.paste-in-pop .pip-hint, .paste-in-pop .pip-mode { font-size: 11px; color: #aeaeb2; }
 .paste-in-pop .pip-toggle { justify-content: space-between; display: flex; align-items: center; gap: 8px; }
 .paste-in-pop .pip-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .paste-in-pop button { padding: 5px 12px; border-radius: 6px; border: 1px solid rgba(120,120,128,.4); background: transparent; color: inherit; cursor: pointer; }
