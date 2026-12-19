@@ -1115,6 +1115,14 @@ function registerIpc() {
           },
         },
         {
+          label: 'Cortar',
+          enabled: current.canCopy !== false,
+          click: () => {
+            clicked = true;
+            done({ action: 'cut' });
+          },
+        },
+        {
           label: 'Pegar',
           enabled: !!current.canPaste,
           click: () => {
