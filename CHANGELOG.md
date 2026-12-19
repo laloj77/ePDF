@@ -7,6 +7,30 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.0.0] - 2026-12-19
+
+### Añadido
+
+- **Menú contextual de copiar, cortar y pegar:** clic derecho sobre cualquier anotación (texto o figura) o zona en blanco de la página para **Copiar**, **Cortar**, **Pegar** y **Pegar en…**.
+- **Popover «Pegar en…»:** permite elegir páginas concretas o rangos (ej. `5, 8, 11-13`, o todas) con un interruptor para pegar en el **mismo punto de la hoja** o **buscar un hueco en blanco** (o la zona más despejada si no cabe) sin tapar contenido.
+- **Portapapeles inteligente:** las figuras se mantienen internas en ePDF; solo el texto de los cuadros de texto se copia al portapapeles del sistema, y se puede pegar texto o imágenes externas directamente en el PDF.
+
+### Mejorado
+
+- **Compatibilidad con Adobe Acrobat Reader en cuadros de texto:**
+  - Eliminado el fondo negro (`/C`) al abrir y al mover cuadros de texto.
+  - Stream de apariencia (`/AP`) con bordes redondeados, subrayado y tachado.
+  - Contrarrotación correcta en páginas giradas y atributo `/Rotate` para conservar la orientación del texto al mover el cuadro en Acrobat.
+  - Metadatos `/DS` y `/RC` para conservar formato y color del texto.
+- **Estilo del popover «Pegar en…»:** fondo oscuro con texto y controles legibles.
+
+### Corregido
+
+- **Codificación de símbolos en PDF guardado (Acrobat Reader):** stream `/AP` codificado en **WinAnsiEncoding** hexadecimal y campos `/Contents` y `/RC` en **UTF-16BE** (`PDFHexString.fromText`), evitando que `€`, comillas tipográficas (`“”‘’`) o acentos aparezcan como `?` o se conviertan en `¬` al copiar/pegar en Acrobat.
+- **Tamaño al pegar en páginas de distinto tamaño:** «Pegar en…» mantiene el tamaño físico del cuadro usando las medidas reales de cada página.
+- **Prioridad de portapapeles interno:** `Ctrl+V` pega la figura o cuadro interno original (con su tamaño y formato) cuando corresponde, evitando pegar contenido antiguo del portapapeles.
+- **Vista previa del recorte:** corregida la llamada a la página de `pdf.js` para renderizar correctamente la miniatura de recorte.
+
 ## [0.9.7] - 2026-12-18
 
 ### Añadido
