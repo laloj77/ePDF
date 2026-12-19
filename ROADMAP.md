@@ -112,7 +112,7 @@ Este documento contiene la lista completa de características planificadas, prio
   - ~~Añadir tamaños de letra `7`, `6` y `5`.~~
   - 🔴 <span style="color:#d93025">**No se puede realizar por limitaciones de Acrobat Reader:** corregir bordes redondeados (al mover o editar un cuadro de texto estándar en Acrobat, regenera la apariencia con esquinas rectas).</span>
   - Corregir margen horizontal interno al guardar en PDF (en Acrobat Reader el texto se solapa con los bordes verticales izquierdo y derecho).
-- [ ] **Codificación de símbolos en PDF guardado (Acrobat Reader):** corregir que símbolos como las comillas `""` o el `€` aparezcan como `?` al abrir el PDF guardado en Acrobat Reader.
+- [x] ~~**Codificación de símbolos en PDF guardado (Acrobat Reader):** corregir que símbolos como las comillas `""` o el `€` aparezcan como `?` al abrir el PDF guardado en Acrobat Reader.~~
 - [ ] **Revisar OCR**
   - Afinar la precisión visual y la selección de texto tras aplicar OCR en documentos escaneados.
 - [ ] **Edición directa de texto en PDF (documentos normales)**
