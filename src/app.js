@@ -5162,20 +5162,22 @@
         }
       }
       const margin = 3;
-      const bw = Math.ceil(box.w * cw) + margin * 2;
-      const bh = Math.ceil(box.h * ch) + margin * 2;
-      if (bw > cw || bh > ch) return null;
+      const bw = Math.min(cw, Math.ceil(box.w * cw) + margin * 2);
+      const bh = Math.min(ch, Math.ceil(box.h * ch) + margin * 2);
       const ox = box.x * cw - margin; const oy = box.y * ch - margin;
-      let best = null; let bestD = Infinity;
+      // Si no hay hueco totalmente libre, elige el más despejado (menos contenido tapado).
+      let best = null; let bestSum = Infinity; let bestD = Infinity;
       for (let y = 0; y + bh <= ch; y += 2) {
         for (let x = 0; x + bw <= cw; x += 2) {
           const sum = I[(y + bh) * (cw + 1) + x + bw] - I[y * (cw + 1) + x + bw] - I[(y + bh) * (cw + 1) + x] + I[y * (cw + 1) + x];
-          if (sum) continue;
           const d = (x - ox) ** 2 + (y - oy) ** 2;
-          if (d < bestD) { bestD = d; best = { x: (x + margin) / cw, y: (y + margin) / ch }; }
+          if (sum < bestSum || (sum === bestSum && d < bestD)) {
+            bestSum = sum; bestD = d;
+            best = { x: (x + margin) / cw, y: (y + margin) / ch };
+          }
         }
       }
-      return best;
+      return best || { x: box.x, y: box.y };
     };
 
     const pasteToPages = async (indices, blank) => {
@@ -5210,7 +5212,7 @@
         setDirty(true);
       }
       const ok = indices.length - failed;
-      toast(failed ? `Pegado en ${ok} página(s); sin hueco libre en ${failed}` : `Pegado en ${ok} página(s)`);
+      toast(`Pegado en ${ok} página(s)`);
     };
 
     function openPasteInPopover(pageId) {
@@ -6764,7 +6766,7 @@
     const model = state.pages[state.current] || state.pages[0];
     if (!cropPreviewImage) {
       try {
-        const page = await loadPdfJsPage(model);
+        const page = await state.pdf.getPage(state.pages.indexOf(model) + 1);
         const vp = page.getViewport({ scale: 0.4 });
         const off = document.createElement('canvas');
         off.width = Math.max(1, Math.round(vp.width));
