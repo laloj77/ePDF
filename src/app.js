@@ -7,6 +7,7 @@
     PDFArray,
     PDFDict,
     PDFString,
+    PDFHexString,
     PDFNumber,
     PDFRawStream,
     decodePDFRawStream,
@@ -1055,7 +1056,7 @@
         Subtype: subtype,
         Rect: [x1, y1, x2, y2],
         F: 4,
-        Contents: PDFString.of(String(ann.text || '')),
+        Contents: PDFHexString.fromText(String(ann.text || '')),
         LaloData: PDFString.of(encodeURIComponent(JSON.stringify(serializable))),
       });
       if (ann.type === 'text') {
@@ -1183,7 +1184,7 @@
         dict.set(PDFName.of('DS'), PDFString.of(`font: ${ann.bold ? 'bold ' : ''}${ann.italic ? 'italic ' : ''}${size}pt Helvetica; color: ${hex}`));
         dict.set(
           PDFName.of('RC'),
-          PDFString.of(
+          PDFHexString.fromText(
             `<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:APIVersion="Acrobat:11.0.0" xfa:spec="2.0.2" style="${css}">${paras}</body>`,
           ),
         );
