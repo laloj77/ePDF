@@ -4957,7 +4957,12 @@
 
     let copiedAnnotations = [];
     let lastCopiedText = null;
+    let preferInternalPaste = false;
+    window.addEventListener('blur', () => {
+      preferInternalPaste = false;
+    });
     const syncTextClipboard = (copied) => {
+      preferInternalPaste = true;
       const textItems = copied.filter((ann) => ann.type === 'text' && (ann.text || '').trim());
       if (textItems.length) {
         const joined = textItems.map((ann) => ann.text).join('\n\n');
@@ -5010,6 +5015,10 @@
       const typing =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (typing || !state.pages.length) return;
+      if (preferInternalPaste && pasteInternalAnnotations()) {
+        event.preventDefault();
+        return;
+      }
       const page = state.pages[state.current] || state.pages[0];
       const pageId = page.id;
 
