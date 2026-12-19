@@ -4672,16 +4672,18 @@
     $('#text-border-radius')?.addEventListener('change', syncTextEditorPreview);
 
     el.viewer.addEventListener('contextmenu', async (event) => {
-      if (!state.markupOpen || !window.lalo?.showTextContextMenu) return;
-      const overlay = event.target.closest('.page-overlay');
+      if (!window.lalo?.showTextContextMenu) return;
+      const pageEl = event.target.closest('.page');
+      const overlay = event.target.closest('.page-overlay') || (pageEl && pageEl.querySelector('.page-overlay'));
       if (!overlay) return;
       const pageId = overlay.dataset.pageId;
       const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
       const nx = clamp((event.clientX - rect.left) / rect.width, 0, 1);
       const ny = clamp((event.clientY - rect.top) / rect.height, 0, 1);
       const scale = overlay.__scale || 1;
       const hit = findAnnotationAt(pageId, nx, ny, rect.width, rect.height, scale);
-      if (!hit || hit.type !== 'text') return;
+      if (!hit) return;
       event.preventDefault();
       event.stopPropagation();
       if (!isAnnotationSelected(pageId, hit.id)) {
@@ -4690,8 +4692,65 @@
         state.selection = { pageId, id: hit.id };
       }
       redrawPage(pageId);
-      const res = await window.lalo.showTextContextMenu(hit);
-      if (!res || !res.prop) return;
+      const res = await window.lalo.showTextContextMenu({
+        ...hit,
+        canPaste: copiedAnnotations.length > 0,
+      });
+      if (!res) return;
+      if (res.action === 'copy') {
+        const items = getSelectedItems();
+        const copied = [];
+        for (const item of items) {
+          const ann = getAnnotation(item.pageId, item.id);
+          if (ann) {
+            copied.push({ ...JSON.parse(JSON.stringify(ann)), ...(ann.image ? { image: ann.image } : {}) });
+          }
+        }
+        if (copied.length) {
+          copiedAnnotations = copied;
+          toast(copied.length > 1 ? `${copied.length} figuras copiadas` : 'Figura copiada');
+        }
+        return;
+      }
+      if (res.action === 'paste') {
+        if (copiedAnnotations.length && state.pages.length) {
+          const list = state.annotations.get(pageId) || [];
+          const pasted = [];
+          const nextCopied = [];
+          const d = 0.02;
+          pushHistory(false);
+          for (const src of copiedAnnotations) {
+            const clone = { ...JSON.parse(JSON.stringify(src)), ...(src.image ? { image: src.image } : {}) };
+            clone.id = uid('ann');
+            if (typeof clone.x === 'number') clone.x = clamp(clone.x + d, 0, 0.95);
+            if (typeof clone.y === 'number') clone.y = clamp(clone.y + d, 0, 0.95);
+            if (typeof clone.x1 === 'number') clone.x1 = clamp(clone.x1 + d, 0, 0.98);
+            if (typeof clone.y1 === 'number') clone.y1 = clamp(clone.y1 + d, 0, 0.98);
+            if (typeof clone.x2 === 'number') clone.x2 = clamp(clone.x2 + d, 0, 0.98);
+            if (typeof clone.y2 === 'number') clone.y2 = clamp(clone.y2 + d, 0, 0.98);
+            if (Array.isArray(clone.points)) {
+              clone.points = clone.points.map((pt) =>
+                Array.isArray(pt) ? [clamp(pt[0] + d, 0, 1), clamp(pt[1] + d, 0, 1)] : { x: clamp(pt.x + d, 0, 1), y: clamp(pt.y + d, 0, 1) },
+              );
+            }
+            list.push(clone);
+            pasted.push({ pageId, id: clone.id });
+            nextCopied.push({ ...JSON.parse(JSON.stringify(clone)), ...(clone.image ? { image: clone.image } : {}) });
+          }
+          state.annotations.set(pageId, list);
+          state.multiSelection = pasted;
+          state.selection = pasted[pasted.length - 1] || null;
+          copiedAnnotations = nextCopied;
+          setDirty(true);
+          redrawPage(pageId);
+        }
+        return;
+      }
+      if (res.action === 'paste-in') {
+        toast('Pegar en… (pendiente de configurar)');
+        return;
+      }
+      if (!res.prop) return;
       pushHistory(false);
       hit[res.prop] = res.value;
       redrawPage(pageId);

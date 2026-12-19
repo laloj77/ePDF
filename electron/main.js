@@ -1105,7 +1105,34 @@ function registerIpc() {
         { label: 'Rojo       🔴', value: '#ff453a' },
         { label: 'Amarillo  🟡', value: '#ffd60a' },
       ];
-      const menu = Menu.buildFromTemplate([
+      const template = [
+        {
+          label: 'Copiar',
+          click: () => {
+            clicked = true;
+            done({ action: 'copy' });
+          },
+        },
+        {
+          label: 'Pegar',
+          enabled: !!current.canPaste,
+          click: () => {
+            clicked = true;
+            done({ action: 'paste' });
+          },
+        },
+        {
+          label: 'Pegar en…',
+          enabled: !!current.canPaste,
+          click: () => {
+            clicked = true;
+            done({ action: 'paste-in' });
+          },
+        },
+      ];
+      if (!current.type || current.type === 'text') {
+        template.push(
+          { type: 'separator' },
         {
           label: 'Color',
           submenu: colors.map((c) => ({
@@ -1261,7 +1288,9 @@ function registerIpc() {
             },
           ],
         },
-      ]);
+        );
+      }
+      const menu = Menu.buildFromTemplate(template);
       menu.popup({
         window: win,
         callback: () => {
